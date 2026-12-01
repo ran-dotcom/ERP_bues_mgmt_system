@@ -9,6 +9,10 @@ The dashboard needs an API key to connect; see [Usage](guide/usage.md#web-dashbo
 
 ![Dashboard connect screen](screenshots/app/dashboard_connect.png)
 
+After logging in (example: the Leads table, with status pills, the AI assistant button, and the connected-user badge):
+
+![Dashboard after login](screenshots/app/dashboard_after_login.png)
+
 ---
 
 ## Contents
