@@ -250,17 +250,16 @@ Suggested models: `gpt-5.4-mini` for agents, `text-embedding-3-small` for RAG.
 
 ## Open items / next steps
 
-**▶ Resume here:** the repo is packaged and pushed (still **private**, per the user). Remaining:
-1. **User:** test dashboard.html with the real key (incl. chat + an invoice edit → reissue) and re-check both bots.
-2. **GitHub Pages:** blocked while the repo is private (GitHub Free: `422 Your current plan does not support GitHub Pages for this repository`). Everything is ready (`index.html` redirect, `.nojekyll`). When the user makes the repo public, enable it with `gh api -X POST repos/ran-dotcom/ERP_bues_mgmt_system/pages -f "source[branch]=main" -f "source[path]=/"`. The README already links to `https://ran-dotcom.github.io/ERP_bues_mgmt_system/dashboard.html`, which returns 404 until then.
-3. Before making the repo public, decide whether the test inbox `aitests@ranshahar.com` and the owner chat ID `8181689451` may appear in the workflow exports, AGENTS.md and guide/setup.md (neither is a secret).
+**▶ Resume here:** the repo is **public** and GitHub Pages is live at https://ran-dotcom.github.io/ERP_bues_mgmt_system/dashboard.html (served from `main` / root; every push to main redeploys it). Remaining:
+1. **User:** test the dashboard (on Pages) with the real key (incl. chat + an invoice edit → reissue) and re-check both bots.
+2. Optional abuse hardening (the user has an OpenAI budget limit, so the worst case is the AI stopping): a per-chat rate limit in WF5, and one stranger alert per chat per day in WF9.
 4. Optional: replace the generated workflow diagrams with real n8n canvas screenshots (same file names in `screenshots/workflows/`).
 5. After any workflow change: re-run `scripts/export-workflows.mjs` and `scripts/render-screenshots.sh`, then commit.
 
 - [ ] **E2E test data to clean up (or keep as demo):** invoices INV-0003 (`rec7Ictftw9lA1eP2`, CUST-E2E-01, Issued, Drive file in 2026/12) and `recQ6XqNhjivGlrt2` (CUST-E2E-02, Error); leads `E2E Lead` (`recwy1dTvblbqpzDN`, Replied - Interested), `E2E Lead Duplicate` (`recxI6TlmpPBTlS1Q`), `E2E Lead Bad Email` (`recIseafWLaElvNW9`).
 
 - [ ] **WF13:** live-test with the real key (user, through dashboard.html): tables load, add/edit a task, add a lead, edit an invoice (VAT recalculated, Status → Pending → WF8 reissues), chat. If a valid key gets 403, check the credential header Name is exactly `X-API-Key`.
-- [ ] Host `dashboard.html` on GitHub Pages: the README link and Pages files are ready; enable Pages when the repo goes public (see "Resume here").
+- [x] ~~Host `dashboard.html` on GitHub Pages~~ (live 2026-12-01).
 - [ ] Optional: the old `dashboard.html` had an Airtable PAT hardcoded (never committed). Consider revoking that PAT in Airtable if it isn't used anywhere else.
 
 - [ ] **WF9 test tasks** in Airtable Tasks (keep as demo data or delete):
@@ -402,3 +401,5 @@ CLAUDE.md      imports AGENTS.md (+ standing rules)
     - **Docs:** new README (features, mermaid architecture, per-WF screenshots, tax compliance, error handling, layout, getting started, security), `guide/` (architecture, setup incl. the IDs to change after import, usage, WF13 API reference, error handling with test evidence), folder READMEs for workflows/docs/screenshots, `.env.example`, MIT `LICENSE`, `.gitignore` extended. Project docs live in `guide/` because the brief reserves `docs/` for RAG documents.
     - **GitHub Pages:** added `index.html` (redirect to dashboard.html) + `.nojekyll`. Enabling Pages failed: `422 Your current plan does not support GitHub Pages for this repository` (private repo on GitHub Free). It will work once the repo is public (command under "Resume here").
     - Committed everything and pushed to `origin/main`.
+  - **Exposure review before going public** (user's question): a request without the API key → WF13 403; a fake Telegram update without the secret header → WF9 trigger 403 (n8n validates Telegram's secret token, so the webhook IDs in the exports can't be abused). The only paid path a stranger can reach is the public customer bot (WF5, OpenAI tokens per message), and manager-bot spam can flood the alert inbox. The user has an OpenAI budget limit and accepted this.
+  - **Repo made public** and **GitHub Pages enabled** (`main` / root, first build `built`). `dashboard.html` → 200; the Pages root redirects to it.
