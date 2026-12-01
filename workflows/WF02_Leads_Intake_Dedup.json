@@ -1,0 +1,715 @@
+{
+  "name": "FINAL_PROJECT_LEADS_WF2_Intake_Dedup",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF2 - Lead intake & duplicate filtering\nTriggers on every new Leads record (polls each minute on Created). Leads are handled one at a time.\n\n**Invalid** (Email missing / bad format): Status = \"Error: <reason>\" + email to manager.\n\n**Duplicate** (an *earlier* lead has the same email, case-insensitive): Status = \"Duplicate of <name>\" - WF3 will skip it.\n\n**New**: trims Name/Company, lowercases Email, Status = New -> picked up by WF3 (cold emails).\n\nAirtable calls retry 3 times.",
+        "height": 220,
+        "width": 780,
+        "color": 4
+      },
+      "id": "d150fbbe-4243-4af5-ad8b-491e6e900c14",
+      "name": "Sticky Note 497a479c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        704,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb"
+        },
+        "tableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb"
+        },
+        "triggerField": "Created",
+        "additionalFields": {
+          "fields": "Name,Email,Company,Status,Created"
+        }
+      },
+      "id": "8eaa994d-3d8d-46dd-9811-2ac12affbb3b",
+      "name": "New Lead Created",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        432
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "recordId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "l2",
+              "name": "name",
+              "value": "={{ ($json.fields.Name || '').trim().replace(/\\s+/g, ' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "l3",
+              "name": "email",
+              "value": "={{ ($json.fields.Email || '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "l4",
+              "name": "company",
+              "value": "={{ ($json.fields.Company || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "l5",
+              "name": "created",
+              "value": "={{ $json.fields.Created || $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "l6",
+              "name": "validationError",
+              "value": "={{ !($json.fields.Email || '').trim() ? 'Missing Email' : (!/^[^\\s@'\"\\\\]+@[^\\s@'\"\\\\]+\\.[^\\s@'\"\\\\]+$/.test(($json.fields.Email || '').trim()) ? 'Invalid Email format' : '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eb194896-e142-4e09-98bf-49a72759d372",
+      "name": "Normalize Lead Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "v1",
+              "leftValue": "={{ $json.validationError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6c9c05a9-1cff-48f6-9096-442a02f01711",
+      "name": "Is Lead Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "filterByFormula": "=AND(LOWER(TRIM({Email})) = '{{ $json.email }}', RECORD_ID() != '{{ $json.recordId }}', IS_BEFORE(CREATED_TIME(), DATETIME_PARSE('{{ $json.created }}')))",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "Name",
+            "Email"
+          ]
+        }
+      },
+      "id": "cd192e86-068a-4e46-b4b0-cb469694e978",
+      "name": "Find Earlier Lead with Same Email",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dca055f1-7909-4bbb-be51-1d9d5cd5645b",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Normalize Lead Data').item.json.recordId }}",
+            "Email": "={{ $('Normalize Lead Data').item.json.email }}",
+            "Status": "=Duplicate of {{ $json.fields.Name || $json.id }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94093974-f48c-416a-b388-5d53f33299ba",
+      "name": "Mark Lead as Duplicate",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        176
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0414837c-ef0c-4ab6-a9db-e5ec315cc643",
+      "name": "Loop Over Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        224,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Normalize Lead Data').item.json.recordId }}",
+            "Name": "={{ $('Normalize Lead Data').item.json.name }}",
+            "Email": "={{ $('Normalize Lead Data').item.json.email }}",
+            "Company": "={{ $('Normalize Lead Data').item.json.company }}",
+            "Status": "New"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "80b30b96-ef1f-4321-bf0b-16266c2cb4ff",
+      "name": "Save Lead as New",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        384
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.recordId }}",
+            "Status": "=Error: {{ $json.validationError }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d3daeabc-336f-47dc-93ee-dcff3f96c08b",
+      "name": "Mark Lead as Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        192
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "Validate lead",
+            "errorMessage": "={{ $json.fields.Status }}",
+            "recordId": "={{ $json.fields.Name || $json.id }}",
+            "recordUrl": "=https://airtable.com/appqhE9Akky4A8xpb/tbl2Y8qcfM6oyGjIb/{{ $json.id }}",
+            "details": "=Name: {{ $json.fields.Name || '(empty)' }} | Email: {{ $json.fields.Email || '(empty)' }} | Company: {{ $json.fields.Company || '(empty)' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "49b20451-4dd0-44b6-b554-99126d93125d",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        192
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "New Lead Created": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Is Lead Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Lead Valid?": {
+      "main": [
+        [
+          {
+            "node": "Find Earlier Lead with Same Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Lead as Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Earlier Lead with Same Email": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead as Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Lead as New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Lead as Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Leads": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Normalize Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead as New": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Lead as Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error to Manager": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP WF2: on new Airtable lead, validates Email, normalizes Name/Email/Company, marks duplicates (earlier lead with same email) as \"Duplicate of X\", else Status New; invalid -> Error + manager email."
+  },
+  "tags": [],
+  "active": false
+}

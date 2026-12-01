@@ -1,0 +1,128 @@
+[
+  {
+    "Name": "Logitech MX Master 3S",
+    "Category": "אביזרים",
+    "Price": 429,
+    "Description": "עכבר אלחוטי ארגונומי לעבודה מקצועית, לחיצות שקטות, חיישן 8000DPI שעובד גם על זכוכית. מתחבר עד 3 מכשירים. טעינת USB-C.",
+    "InStock": true
+  },
+  {
+    "Name": "Anker PowerCore 20000",
+    "Category": "אביזרים",
+    "Price": 199,
+    "Description": "סוללת גיבוי (פאוורבנק) בקיבולת 20,000mAh, טעינה מהירה 20W ב-USB-C. מטעינה טלפון עד 4 פעמים. מותרת בטיסות.",
+    "InStock": true
+  },
+  {
+    "Name": "Sony WH-1000XM5",
+    "Category": "אוזניות ורמקולים",
+    "Price": 1390,
+    "Description": "אוזניות אלחוטיות Over-Ear עם סינון רעשים אקטיבי מוביל, עד 30 שעות סוללה, איכות שיחה מעולה. נוחות לשימוש ממושך.",
+    "InStock": true
+  },
+  {
+    "Name": "JBL Flip 6",
+    "Category": "אוזניות ורמקולים",
+    "Price": 449,
+    "Description": "רמקול בלוטות' נייד, עמיד במים ובאבק (IP67), עד 12 שעות סוללה. צליל חזק עם בס עמוק, מתאים לטיולים ולבית.",
+    "InStock": true
+  },
+  {
+    "Name": "Apple AirPods Pro 2",
+    "Category": "אוזניות ורמקולים",
+    "Price": 1090,
+    "Description": "אוזניות תוך-אוזן אלחוטיות עם סינון רעשים אקטיבי, מצב שקיפות ושמע מרחבי. נרתיק טעינה USB-C. מסיבות היגיינה, לא ניתן להחזיר אחרי פתיחה.",
+    "InStock": true
+  },
+  {
+    "Name": "TP-Link Tapo C200",
+    "Category": "בית חכם",
+    "Price": 159,
+    "Description": "מצלמת אבטחה ביתית Wi-Fi ברזולוציית 1080p, סיבוב 360 מעלות, ראיית לילה, זיהוי תנועה והתראות לטלפון. שמירה בכרטיס microSD או בענן.",
+    "InStock": false
+  },
+  {
+    "Name": "Google Nest Mini",
+    "Category": "בית חכם",
+    "Price": 219,
+    "Description": "רמקול חכם קטן עם Google Assistant. שליטה קולית בתאורה ובמכשירים חכמים, השמעת מוזיקה וטיימרים. תומך עברית.",
+    "InStock": true
+  },
+  {
+    "Name": "Samsung Galaxy Tab S9 FE",
+    "Category": "טאבלטים",
+    "Price": 1990,
+    "Description": "טאבלט 10.9 אינץ' עם עט S Pen כלול, עמיד במים (IP68), נפח 128GB. מתאים ללמידה, לסיכומים ולצפייה בתוכן.",
+    "InStock": true
+  },
+  {
+    "Name": "iPad 10th Gen 64GB",
+    "Category": "טאבלטים",
+    "Price": 1890,
+    "Description": "אייפד דור 10, מסך 10.9 אינץ' Liquid Retina, שבב A14, חיבור USB-C, Wi-Fi. נפח 64GB.",
+    "InStock": true
+  },
+  {
+    "Name": "Samsung Galaxy S24",
+    "Category": "טלפונים",
+    "Price": 3490,
+    "Description": "סמארטפון דגל של סמסונג, מסך 6.2 אינץ' AMOLED 120Hz, נפח אחסון 256GB, מצלמה משולשת 50MP, יכולות Galaxy AI. עמיד במים (IP68).",
+    "InStock": true
+  },
+  {
+    "Name": "Xiaomi Redmi Note 13 Pro",
+    "Category": "טלפונים",
+    "Price": 1290,
+    "Description": "סמארטפון במחיר משתלם, מסך AMOLED 6.67 אינץ', מצלמה 200MP, סוללה 5000mAh עם טעינה מהירה 67W. נפח 256GB.",
+    "InStock": true
+  },
+  {
+    "Name": "iPhone 15 128GB",
+    "Category": "טלפונים",
+    "Price": 3790,
+    "Description": "אייפון 15 עם מסך 6.1 אינץ' Super Retina, Dynamic Island, מצלמה ראשית 48MP, חיבור USB-C. נפח 128GB.",
+    "InStock": true
+  },
+  {
+    "Name": "Dell Inspiron 15 3530",
+    "Category": "מחשבים ניידים",
+    "Price": 2490,
+    "Description": "מחשב נייד 15.6 אינץ', מעבד Intel Core i5, זיכרון 8GB, SSD 512GB, מסך Full HD. מחשב עבודה אמין במחיר נגיש, כולל מקלדת נומרית.",
+    "InStock": true
+  },
+  {
+    "Name": "MacBook Air 13 M3",
+    "Category": "מחשבים ניידים",
+    "Price": 4990,
+    "Description": "מחשב נייד של אפל עם שבב M3, זיכרון 8GB, SSD 256GB, מסך Liquid Retina 13.6 אינץ'. שקט לחלוטין (ללא מאוורר), סוללה עד 18 שעות.",
+    "InStock": true
+  },
+  {
+    "Name": "Lenovo IdeaPad Slim 5 14",
+    "Category": "מחשבים ניידים",
+    "Price": 3290,
+    "Description": "מחשב נייד 14 אינץ' דק וקל (1.4 ק\"ג), מעבד Intel Core i5 דור 13, זיכרון 16GB, כונן SSD בנפח 512GB, מסך OLED. סוללה עד 12 שעות. מתאים לסטודנטים ולעבודה משרדית.",
+    "InStock": true
+  },
+  {
+    "Name": "ASUS ROG Strix G16",
+    "Category": "מחשבים ניידים",
+    "Price": 7490,
+    "Description": "מחשב גיימינג 16 אינץ', מעבד Intel Core i7, כרטיס מסך RTX 4060, זיכרון 16GB, SSD 1TB, מסך 165Hz. לגיימרים וליוצרי תוכן.",
+    "InStock": false
+  },
+  {
+    "Name": "Samsung 24\" Essential S3",
+    "Category": "מסכים",
+    "Price": 549,
+    "Description": "מסך משרדי 24 אינץ' Full HD, פאנל IPS, מסגרות דקות, מצב הגנת עיניים. חיבורי HDMI ו-DisplayPort.",
+    "InStock": true
+  },
+  {
+    "Name": "LG UltraGear 27GP850",
+    "Category": "מסכים",
+    "Price": 1590,
+    "Description": "מסך גיימינג 27 אינץ' ברזולוציית QHD (2560x1440), פאנל Nano IPS, קצב רענון 165Hz, זמן תגובה 1ms. תומך G-Sync ו-FreeSync.",
+    "InStock": true
+  }
+]

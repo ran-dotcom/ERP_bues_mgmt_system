@@ -1,0 +1,52 @@
+<!--
+  Hebrew RTL invoice template used by WF8 (FINAL_PROJECT_INVOICES_WF8_Generate_Invoice_Doc),
+  node "בניית HTML". The {{ ... }} parts are n8n expressions filled from the Airtable Invoices record.
+  Amounts are shown in ₪. VAT rate: 17% before 2025-01-01, otherwise 18%.
+-->
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>{{ $json.fields.DocType || 'חשבונית מס' }} {{ $json.fields.InvoiceNumber }}</title>
+<style>
+  body { font-family: Arial, 'Segoe UI', sans-serif; direction: rtl; text-align: right; color: #222; max-width: 800px; margin: 30px auto; }
+  .header { display: flex; justify-content: space-between; border-bottom: 3px solid #1a5276; padding-bottom: 12px; }
+  .biz h1 { margin: 0; color: #1a5276; }
+  .doc { text-align: left; }
+  .doc h2 { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+  th, td { border: 1px solid #ccc; padding: 10px; }
+  th { background: #eaf2f8; }
+  .num { text-align: left; direction: ltr; }
+  .total td { font-weight: bold; background: #f4f6f7; }
+  .footer { margin-top: 40px; font-size: 12px; color: #777; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="biz">
+      <h1>אלקטרו-פלוס בע"מ</h1>
+      <div>עוסק מורשה: 512345678</div>
+      <div>רחוב הברזל 10, תל אביב</div>
+      <div>טלפון: 03-555-1234</div>
+    </div>
+    <div class="doc">
+      <h2>{{ $json.fields.DocType || 'חשבונית מס' }}</h2>
+      <div>מספר: <b>{{ $json.fields.InvoiceNumber }}</b></div>
+      <div>תאריך: {{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10).split('-').reverse().join('/') }}</div>
+      <div>מקור</div>
+    </div>
+  </div>
+
+  <p><b>לכבוד:</b> לקוח {{ $json.fields.CustomerId }}</p>
+
+  <table>
+    <tr><th>פירוט</th><th class="num">סכום</th></tr>
+    <tr><td>מוצרים ושירותים לפי הזמנה</td><td class="num">₪{{ Number($json.fields.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>
+    <tr><td>מע"מ ({{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10) < '2025-01-01' ? 17 : 18 }}%)</td><td class="num">₪{{ Number($json.fields.VatAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>
+    <tr class="total"><td>סה"כ לתשלום</td><td class="num">₪{{ Number($json.fields.Total || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>
+  </table>
+
+  <div class="footer">מסמך זה הופק אוטומטית על ידי מערכת ה-ERP · {{ $now.toFormat('dd/MM/yyyy HH:mm') }}</div>
+</body>
+</html>

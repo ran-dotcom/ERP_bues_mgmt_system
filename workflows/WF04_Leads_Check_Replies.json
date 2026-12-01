@@ -1,0 +1,984 @@
+{
+  "name": "FINAL_PROJECT_LEADS_WF4_Check_Replies",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "cb4fc892-808d-408b-8a19-3a9b2b11f2ce",
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "filterByFormula": "AND({Status} = 'Contacted', {ThreadId} != '')",
+        "options": {
+          "fields": [
+            "Name",
+            "Email",
+            "Company",
+            "Status",
+            "ContactedAt",
+            "ThreadId"
+          ]
+        }
+      },
+      "id": "17462f8a-e0cc-4aeb-a7d5-850454adad49",
+      "name": "Get Contacted Leads",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ $json.fields.ThreadId }}",
+        "simple": false,
+        "options": {
+          "returnOnlyMessages": false
+        }
+      },
+      "id": "6db8a81b-d77e-4ead-8ffb-df4113fe1c8e",
+      "name": "Get Email Thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        704,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "dae5f6d3-d431-4de5-9740-d53981c1ad21",
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NW3bfUsJsOCiKBpM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds the latest reply from the lead in the Gmail thread (WF4).\n// A reply = any message after the first one (our cold email), that is not a draft or bounce,\n// arrived after ContactedAt, and either comes from the lead's address or was not sent by us.\n// Addresses are compared without a +tag (name+shop@x.com == name@x.com), because people\n// often sign up with a +tag and reply from their base address.\nconst lead = $('Loop Over Leads').first().json;\nconst f = lead.fields || {};\nconst thread = $input.first().json;\nconst msgs = Array.isArray(thread.messages) ? thread.messages : [];\nconst baseAddr = (e) => String(e || '').trim().toLowerCase().replace(/\\+[^@]*@/, '@');\nconst leadEmail = String(f.Email || '').trim().toLowerCase();\nconst leadBase = baseAddr(leadEmail);\nconst contactedAt = f.ContactedAt ? new Date(f.ContactedAt).getTime() - 60000 : 0;\n\nconst getFrom = (m) => {\n  if (m.from && typeof m.from === 'object') {\n    return m.from.text || (m.from.value || []).map((v) => v.address).join(', ');\n  }\n  return m.From || m.from || '';\n};\nconst addrsOf = (s) => (String(s).toLowerCase().match(/[^\\s<>\"',;]+@[^\\s<>\"',;]+/g) || []);\nconst getLabels = (m) => m.labelIds || (m.labels || []).map((l) => l.id);\nconst getDate = (m) => (m.internalDate ? Number(m.internalDate) : (m.date ? new Date(m.date).getTime() : 0));\n\n// Decode the Gmail API payload (base64url). Prefer text/plain, else strip text/html.\nconst decode = (data) => Buffer.from(String(data).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');\nconst findPart = (p, mime) => {\n  if (!p) return null;\n  if (p.mimeType === mime && p.body && p.body.data) return decode(p.body.data);\n  for (const c of p.parts || []) { const r = findPart(c, mime); if (r) return r; }\n  return null;\n};\nconst htmlToText = (h) => String(h)\n  .replace(/<div class=\"gmail_quote[\\s\\S]*$/i, '')\n  .replace(/<blockquote[\\s\\S]*$/i, '')\n  .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div)>/gi, '\\n')\n  .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '\"').replace(/&amp;/g, '&');\nconst getBody = (m) => {\n  if (m.text) return m.text;\n  const plain = findPart(m.payload, 'text/plain');\n  if (plain) return plain;\n  const html = findPart(m.payload, 'text/html');\n  return html ? htmlToText(html) : '';\n};\n// Drop the quoted original email. Gmail wraps the \"On ... wrote:\" line in bidi marks\n// and may split it over 2 lines, so strip the marks and cut from the header to the end.\nconst clean = (t) => {\n  let s = String(t || '').replace(/[‎‏‪-‮⁦-⁩]/g, '');\n  s = s.replace(/(^|\\n)[ \\t]*(On [\\s\\S]{0,300}?wrote:|בתאריך [\\s\\S]{0,300}?מאת|-----Original Message-----|From:[ \\t])[\\s\\S]*$/i, '');\n  return s.split(/\\r?\\n/).filter((l) => !/^\\s*>/.test(l)).join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 2000);\n};\n\nconst firstId = msgs.length ? msgs[0].id : null;\nconst replies = msgs\n  .filter((m) => {\n    const labels = getLabels(m);\n    const from = String(getFrom(m)).toLowerCase();\n    const fromLead = leadBase !== '' && addrsOf(from).some((a) => a === leadEmail || baseAddr(a) === leadBase);\n    return m.id !== firstId\n      && !labels.includes('DRAFT')\n      && !/mailer-daemon|postmaster/.test(from)\n      && getDate(m) >= contactedAt\n      && (fromLead || !labels.includes('SENT'));\n  })\n  .sort((a, b) => getDate(a) - getDate(b));\n\nconst last = replies[replies.length - 1];\nreturn [{\n  json: {\n    leadId: lead.id,\n    name: f.Name || '',\n    email: f.Email || '',\n    company: f.Company || '',\n    threadId: f.ThreadId || '',\n    messagesInThread: msgs.length,\n    hasReply: Boolean(last),\n    replyCount: replies.length,\n    replyFrom: last ? String(getFrom(last)) : '',\n    replyDate: last ? new Date(getDate(last)).toISOString() : '',\n    replyText: last ? (clean(getBody(last)) || last.snippet || '') : ''\n  }\n}];"
+      },
+      "id": "aaad86e1-5b75-4962-88af-129dc50ab32a",
+      "name": "Find Lead Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hasReply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "aaec7dcf-2561-4b48-a95d-4bfa57a475eb"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5b00a458-8a98-4eec-8300-aa96ca271795",
+      "name": "Has Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1152,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead: {{ $json.name }} ({{ $json.company || \"unknown company\" }}, {{ $json.email }})\nReply from: {{ $json.replyFrom }}\n\nReply text:\n\"\"\"\n{{ $json.replyText }}\n\"\"\"",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You classify replies to a cold sales email sent by \"אלקטרו-פלוס בע\"מ\", an Israeli electronics business. The reply is usually in Hebrew.\n\nCategories:\n- INTERESTED: wants to buy, asks for a quote/price offer, a meeting, a call, or says yes. Example: \"נשמע טוב, אפשר הצעת מחיר ל-10 מחשבים?\"\n- QUESTION: asks a question (products, stock, delivery, warranty, prices) without a clear yes or no. Example: \"יש לכם מסכים 27 אינץ'?\"\n- NOT_INTERESTED: declines, asks to stop emailing, unsubscribe. Example: \"לא רלוונטי, תסירו אותי\"\n- OTHER: auto-reply, out of office, unrelated or unclear. Example: \"אני מחוץ למשרד עד יום ראשון\"\n\nIf a reply both asks a question and shows buying intent, choose INTERESTED.\nReturn the category, a short Hebrew summary (1-2 sentences) for the sales manager, and a short English reasoning."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "4fa8a8c6-3dde-4119-a718-b0fd5b9c944f",
+      "name": "Classify Reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1376,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5.4-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "1d514892-6fd6-4853-bbe9-5ef297d8bdae",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1376,
+        560
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mIcuGv0DSwdKmg34",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"INTERESTED\",\"NOT_INTERESTED\",\"QUESTION\",\"OTHER\"]},\"summary\":{\"type\":\"string\",\"description\":\"One or two sentences in Hebrew summarizing what the lead wrote\"},\"reasoning\":{\"type\":\"string\",\"description\":\"Short English reason for the category\"}},\"required\":[\"category\",\"summary\",\"reasoning\"]}"
+      },
+      "id": "19b455b3-9509-4d45-a6c1-9018bd057c3e",
+      "name": "Classification Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1536,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "leadId",
+              "value": "={{ $('Find Lead Reply').item.json.leadId }}",
+              "type": "string"
+            },
+            {
+              "id": "m2",
+              "name": "category",
+              "value": "={{ $json.output.category }}",
+              "type": "string"
+            },
+            {
+              "id": "m3",
+              "name": "status",
+              "value": "={{ ({ INTERESTED: \"Replied - Interested\", QUESTION: \"Replied - Question\", NOT_INTERESTED: \"Replied - Not Interested\" })[$json.output.category] || \"Replied - Other\" }}",
+              "type": "string"
+            },
+            {
+              "id": "m4",
+              "name": "summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "m5",
+              "name": "isHot",
+              "value": "={{ [\"INTERESTED\", \"QUESTION\"].includes($json.output.category) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f424161f-91b6-4b49-89b3-fd4d0eaf7e85",
+      "name": "Map Category to Status",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.leadId }}",
+            "Status": "={{ $json.status }}",
+            "RepliedAt": "={{ $('Find Lead Reply').item.json.replyDate || $now.toISO() }}",
+            "ReplySummary": "={{ $json.summary }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created",
+              "displayName": "Created",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "ContactedAt",
+              "displayName": "ContactedAt",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "RepliedAt",
+              "displayName": "RepliedAt",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ReplySummary",
+              "displayName": "ReplySummary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1debb60b-e8af-4bdc-9bd9-faa213cfbdbe",
+      "name": "Update Lead with Reply",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1936,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Map Category to Status').item.json.isHot }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "6f94b273-c4ea-48a7-8862-1ad35914fe25"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cd020a64-2da7-4deb-95f9-bbd6dfa8300e",
+      "name": "Hot Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2160,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "aitests@ranshahar.com",
+        "subject": "=🔥 ליד חם: {{ $('Find Lead Reply').item.json.name }} - {{ $('Map Category to Status').item.json.status }}",
+        "message": "=<div dir=\"rtl\" style=\"font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6;\"><h3>ליד ענה למייל המכירות</h3><p><b>שם:</b> {{ $(\"Find Lead Reply\").item.json.name }}<br><b>חברה:</b> {{ $(\"Find Lead Reply\").item.json.company || \"-\" }}<br><b>אימייל:</b> {{ $(\"Find Lead Reply\").item.json.email }}<br><b>סטטוס:</b> {{ $(\"Map Category to Status\").item.json.status }}</p><p><b>סיכום:</b> {{ $(\"Map Category to Status\").item.json.summary }}</p><p><b>תוכן התשובה:</b></p><blockquote style=\"border-right: 3px solid #ccc; padding-right: 10px; color: #444;\">{{ $(\"Find Lead Reply\").item.json.replyText.replace(/</g, \"&lt;\").replace(/\\n/g, \"<br>\") }}</blockquote><p><a href=\"https://airtable.com/appqhE9Akky4A8xpb/tbl2Y8qcfM6oyGjIb/{{ $(\"Find Lead Reply\").item.json.leadId }}\">פתח את הליד ב-Airtable</a></p></div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "ERP - התראות מכירות"
+        }
+      },
+      "id": "d61b7780-2795-47e2-a809-5cf3d2d5ee05",
+      "name": "Email Manager About Hot Lead",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2384,
+        112
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "8600fbd6-659b-4232-9ba3-3bd79390a8cd",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NW3bfUsJsOCiKBpM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "acdcaaf5-9237-449a-951f-d54c196d8664",
+      "name": "Loop Over Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "t1",
+              "name": "leadId",
+              "value": "={{ $('Loop Over Leads').item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "t2",
+              "name": "step",
+              "value": "Read Gmail thread",
+              "type": "string"
+            },
+            {
+              "id": "t3",
+              "name": "status",
+              "value": "Error: Gmail thread read failed",
+              "type": "string"
+            },
+            {
+              "id": "t4",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "655e45d7-f07d-4083-a4a7-760a15f246e1",
+      "name": "Thread Read Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        928,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.leadId }}",
+            "Status": "={{ $json.status }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b80966d7-8510-41e9-84cf-80c1e594aec7",
+      "name": "Mark Lead Problem",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1936,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "={{ $('AI Classification Failed').isExecuted ? $('AI Classification Failed').item.json.step : $('Thread Read Failed').item.json.step }}",
+            "errorMessage": "={{ $json.fields.Status }}",
+            "recordId": "={{ $json.fields.Name || $json.id }}",
+            "recordUrl": "=https://airtable.com/appqhE9Akky4A8xpb/tbl2Y8qcfM6oyGjIb/{{ $json.id }}",
+            "details": "=Email: {{ $json.fields.Email || '(empty)' }} | Technical error: {{ $('AI Classification Failed').isExecuted ? $('AI Classification Failed').item.json.technical : $('Thread Read Failed').item.json.technical }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "0caa5200-bbd8-4a81-8462-2e15e2bb1ef7",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2160,
+        592
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "leadId",
+              "value": "={{ $('Find Lead Reply').item.json.leadId }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "step",
+              "value": "Classify reply (AI)",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "status",
+              "value": "Replied - Needs review",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6da7fb63-8061-442a-bd80-6848e900b98b",
+      "name": "AI Classification Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF4 - Sales agent: check replies\nEvery 30 min, for each lead with Status = Contacted and a ThreadId, reads the Gmail thread of the cold email (WF3) and looks for a reply from the lead.\n\n**Reply found:** AI (gpt-5.4-mini) classifies it -> Status = Replied - Interested / Question / Not Interested / Other, RepliedAt, ReplySummary. Interested/Question -> email to manager (hot lead).\n\n**No reply:** lead stays Contacted.\n\n**Failures:** Gmail read -> Status = Error: Gmail thread read failed; AI -> Status = Replied - Needs review. Both -> email to manager.",
+        "height": 260,
+        "width": 720,
+        "color": 4
+      },
+      "id": "ec0151a5-b56c-448b-8070-9e9cdd9f7c92",
+      "name": "Sticky Note a3d95bc1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -48
+      ]
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Get Contacted Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Contacted Leads": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Email Thread": {
+      "main": [
+        [
+          {
+            "node": "Find Lead Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Thread Read Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Lead Reply": {
+      "main": [
+        [
+          {
+            "node": "Has Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Reply?": {
+      "main": [
+        [
+          {
+            "node": "Classify Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Reply": {
+      "main": [
+        [
+          {
+            "node": "Map Category to Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Classification Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify Reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classification Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Classify Reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Category to Status": {
+      "main": [
+        [
+          {
+            "node": "Update Lead with Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead with Reply": {
+      "main": [
+        [
+          {
+            "node": "Hot Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot Lead?": {
+      "main": [
+        [
+          {
+            "node": "Email Manager About Hot Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Manager About Hot Lead": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Leads": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Email Thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thread Read Failed": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Lead Problem": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error to Manager": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Classification Failed": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP WF4: every 30 min reads Gmail threads of Contacted leads, AI classifies any lead reply -> Status Replied - Interested/Question/Not Interested/Other + summary; hot leads emailed to manager. Failures -> manager email."
+  },
+  "tags": [],
+  "active": false
+}

@@ -1,0 +1,250 @@
+{
+  "base": "ERP mgmt project",
+  "tables": [
+    {
+      "name": "Invoices",
+      "primaryField": "InvoiceNumber",
+      "fields": [
+        {
+          "name": "InvoiceNumber",
+          "type": "singleLineText"
+        },
+        {
+          "name": "CustomerId",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Amount",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "₪"
+          }
+        },
+        {
+          "name": "VatAmount",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "₪"
+          }
+        },
+        {
+          "name": "Total",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "₪"
+          }
+        },
+        {
+          "name": "Status",
+          "type": "singleLineText"
+        },
+        {
+          "name": "PdfUrl",
+          "type": "url"
+        },
+        {
+          "name": "Created",
+          "type": "createdTime",
+          "options": {
+            "result": {
+              "type": "dateTime",
+              "options": {
+                "dateFormat": {
+                  "name": "local",
+                  "format": "l"
+                },
+                "timeFormat": {
+                  "name": "12hour",
+                  "format": "h:mma"
+                },
+                "timeZone": "client"
+              }
+            }
+          }
+        },
+        {
+          "name": "InvoiceDate",
+          "type": "date",
+          "options": {
+            "dateFormat": {
+              "name": "european",
+              "format": "D/M/YYYY"
+            }
+          },
+          "description": "Tax invoice date. Determines VAT rate: 17% before 2025-01-01, 18% from then. Empty = Created date."
+        },
+        {
+          "name": "DocType",
+          "type": "singleSelect",
+          "options": {
+            "choices": [
+              {
+                "name": "חשבונית מס"
+              },
+              {
+                "name": "קבלה"
+              },
+              {
+                "name": "חשבונית"
+              }
+            ]
+          },
+          "description": "Document type: חשבונית מס / קבלה / חשבונית. Empty = חשבונית מס (set by WF1)."
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "primaryField": "Name",
+      "fields": [
+        {
+          "name": "Name",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Email",
+          "type": "email"
+        },
+        {
+          "name": "Company",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Status",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Created",
+          "type": "createdTime",
+          "options": {
+            "result": {
+              "type": "dateTime",
+              "options": {
+                "dateFormat": {
+                  "name": "local",
+                  "format": "l"
+                },
+                "timeFormat": {
+                  "name": "12hour",
+                  "format": "h:mma"
+                },
+                "timeZone": "client"
+              }
+            }
+          }
+        },
+        {
+          "name": "ContactedAt",
+          "type": "dateTime",
+          "options": {
+            "dateFormat": {
+              "name": "iso",
+              "format": "YYYY-MM-DD"
+            },
+            "timeFormat": {
+              "name": "24hour",
+              "format": "HH:mm"
+            },
+            "timeZone": "Asia/Jerusalem"
+          },
+          "description": "Set by WF3 when the cold email is sent"
+        },
+        {
+          "name": "ThreadId",
+          "type": "singleLineText",
+          "description": "Gmail thread ID of the cold email (WF3); WF4 checks it for replies"
+        },
+        {
+          "name": "RepliedAt",
+          "type": "dateTime",
+          "options": {
+            "dateFormat": {
+              "name": "iso",
+              "format": "YYYY-MM-DD"
+            },
+            "timeFormat": {
+              "name": "24hour",
+              "format": "HH:mm"
+            },
+            "timeZone": "Asia/Jerusalem"
+          },
+          "description": "Set by WF4 when the lead replied"
+        },
+        {
+          "name": "ReplySummary",
+          "type": "multilineText",
+          "description": "WF4: AI summary of the lead reply (Hebrew)"
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "primaryField": "Name",
+      "fields": [
+        {
+          "name": "Name",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Category",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Price",
+          "type": "currency",
+          "options": {
+            "precision": 2,
+            "symbol": "₪"
+          }
+        },
+        {
+          "name": "Description",
+          "type": "multilineText"
+        },
+        {
+          "name": "InStock",
+          "type": "checkbox",
+          "options": {
+            "icon": "check",
+            "color": "greenBright"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "primaryField": "Title",
+      "fields": [
+        {
+          "name": "Title",
+          "type": "singleLineText"
+        },
+        {
+          "name": "Status",
+          "type": "singleLineText"
+        },
+        {
+          "name": "DueDate",
+          "type": "date",
+          "options": {
+            "dateFormat": {
+              "name": "iso",
+              "format": "YYYY-MM-DD"
+            }
+          }
+        },
+        {
+          "name": "Notes",
+          "type": "multilineText"
+        },
+        {
+          "name": "Source",
+          "type": "singleLineText"
+        }
+      ]
+    }
+  ]
+}

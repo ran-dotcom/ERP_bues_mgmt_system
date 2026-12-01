@@ -1,0 +1,1079 @@
+{
+  "name": "FINAL_PROJECT_INVOICES_WF8_Generate_Invoice_Doc",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF8 - Generate invoice document\nEvery minute: takes Invoices with **Status = Pending** (set by WF1), one at a time.\n\n1. **בניית HTML** - Hebrew RTL invoice template (amounts in ₪, VAT 17%/18% by date). Edit the template here.\n2. Finds or creates Drive folders: **FinalProjectInvoicesFolder / YYYY / MM** (by InvoiceDate).\n3. Uploads `INV-####_date.html`, writes the link to **PdfUrl**, Status = **Issued**.\n\nError handling: Drive upload retries 3x; if it still fails -> Status = \"Error: Drive upload failed\" and the loop moves on.\nPDF: open the file in Drive with Google Docs -> File -> Download -> PDF.",
+        "height": 260,
+        "width": 800,
+        "color": 4
+      },
+      "id": "9a441858-36a7-437b-a1d5-776378c225bb",
+      "name": "Sticky Note 371a8628",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "dbb18933-aabf-43e1-8c9a-95fb242016f4",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "filterByFormula": "{Status} = 'Pending'",
+        "options": {}
+      },
+      "id": "23ad1322-6502-470a-8242-89f9e2730e38",
+      "name": "Get Pending Invoices",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "recordId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "h2",
+              "name": "invoiceNumber",
+              "value": "={{ $json.fields.InvoiceNumber }}",
+              "type": "string"
+            },
+            {
+              "id": "h3",
+              "name": "year",
+              "value": "={{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 4) }}",
+              "type": "string"
+            },
+            {
+              "id": "h4",
+              "name": "month",
+              "value": "={{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(5, 7) }}",
+              "type": "string"
+            },
+            {
+              "id": "h5",
+              "name": "fileName",
+              "value": "={{ $json.fields.InvoiceNumber }}_{{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10) }}.html",
+              "type": "string"
+            },
+            {
+              "id": "h6",
+              "name": "html",
+              "type": "string",
+              "value": "=<!DOCTYPE html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"UTF-8\">\n<title>{{ $json.fields.DocType || 'חשבונית מס' }} {{ $json.fields.InvoiceNumber }}</title>\n<style>\n  body { font-family: Arial, 'Segoe UI', sans-serif; direction: rtl; text-align: right; color: #222; max-width: 800px; margin: 30px auto; }\n  .header { display: flex; justify-content: space-between; border-bottom: 3px solid #1a5276; padding-bottom: 12px; }\n  .biz h1 { margin: 0; color: #1a5276; }\n  .doc { text-align: left; }\n  .doc h2 { margin: 0; }\n  table { width: 100%; border-collapse: collapse; margin-top: 24px; }\n  th, td { border: 1px solid #ccc; padding: 10px; }\n  th { background: #eaf2f8; }\n  .num { text-align: left; direction: ltr; }\n  .total td { font-weight: bold; background: #f4f6f7; }\n  .footer { margin-top: 40px; font-size: 12px; color: #777; text-align: center; }\n</style>\n</head>\n<body>\n  <div class=\"header\">\n    <div class=\"biz\">\n      <h1>אלקטרו-פלוס בע\"מ</h1>\n      <div>עוסק מורשה: 512345678</div>\n      <div>רחוב הברזל 10, תל אביב</div>\n      <div>טלפון: 03-555-1234</div>\n    </div>\n    <div class=\"doc\">\n      <h2>{{ $json.fields.DocType || 'חשבונית מס' }}</h2>\n      <div>מספר: <b>{{ $json.fields.InvoiceNumber }}</b></div>\n      <div>תאריך: {{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10).split('-').reverse().join('/') }}</div>\n      <div>מקור</div>\n    </div>\n  </div>\n\n  <p><b>לכבוד:</b> לקוח {{ $json.fields.CustomerId }}</p>\n\n  <table>\n    <tr><th>פירוט</th><th class=\"num\">סכום</th></tr>\n    <tr><td>מוצרים ושירותים לפי הזמנה</td><td class=\"num\">₪{{ Number($json.fields.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>\n    <tr><td>מע\"מ ({{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10) < '2025-01-01' ? 17 : 18 }}%)</td><td class=\"num\">₪{{ Number($json.fields.VatAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>\n    <tr class=\"total\"><td>סה\"כ לתשלום</td><td class=\"num\">₪{{ Number($json.fields.Total || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td></tr>\n  </table>\n\n  <div class=\"footer\">מסמך זה הופק אוטומטית על ידי מערכת ה-ERP · {{ $now.toFormat('dd/MM/yyyy HH:mm') }}</div>\n</body>\n</html>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5d5acef0-d69c-4af7-b929-c18239a6711b",
+      "name": "בניית HTML",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "name = 'FinalProjectInvoicesFolder' and mimeType = 'application/vnd.google-apps.folder' and 'root' in parents and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "93c49d44-7063-465b-9ee6-afa3238df3ca",
+      "name": "Find Invoices Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        896,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "r1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7573e731-a6a3-4e59-b8b7-273075dae264",
+      "name": "Invoices Folder Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "rf",
+              "name": "folderId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6ca951c8-c6cc-48fd-8103-3187a08176a2",
+      "name": "Invoices Folder Id",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "FinalProjectInvoicesFolder",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "id": "79c504d1-bed7-446b-8fe3-dcbfde53a8b0",
+      "name": "Create Invoices Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "7f134af1-0c70-46ac-8579-2e0e403f9817",
+      "name": "One Invoice at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $('בניית HTML').first().json.year }}' and mimeType = 'application/vnd.google-apps.folder' and '{{ $json.folderId }}' in parents and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "f9e1ab0f-96f3-426a-8492-145377e27cd6",
+      "name": "Find Year Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1792,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "y1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8e1629e-e810-4b7b-8f0e-55045b7ecff9",
+      "name": "Year Folder Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "yf",
+              "name": "folderId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "91e2ab70-ebbb-4c89-92a1-e605c9cb7f32",
+      "name": "Year Folder Id",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2464,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $('בניית HTML').first().json.year }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Invoices Folder Id').first().json.folderId }}"
+        },
+        "options": {}
+      },
+      "id": "12153593-24ef-4663-901f-f68a05cd8d92",
+      "name": "Create Year Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2240,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "=name = '{{ $('בניית HTML').first().json.month }}' and mimeType = 'application/vnd.google-apps.folder' and '{{ $json.folderId }}' in parents and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "id": "46d1c9e0-cba7-461a-a354-4bdf666e3d8e",
+      "name": "Find Month Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2688,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "m1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "abfc2484-5e5d-48d9-98d2-855d439e4bef",
+      "name": "Month Folder Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2912,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mf1",
+              "name": "folderId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "mf2",
+              "name": "fileName",
+              "value": "={{ $('בניית HTML').first().json.fileName }}",
+              "type": "string"
+            },
+            {
+              "id": "mf3",
+              "name": "htmlBase64",
+              "value": "={{ $('בניית HTML').first().json.html.base64Encode() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "05c06624-2a44-4833-9934-fd3abc559494",
+      "name": "Prepare File",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $('בניית HTML').first().json.month }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Year Folder Id').first().json.folderId }}"
+        },
+        "options": {}
+      },
+      "id": "c342655e-fd7a-42b2-81fb-0171c8fdc60f",
+      "name": "Create Month Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3136,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "htmlBase64",
+        "options": {
+          "fileName": "={{ $json.fileName }}",
+          "mimeType": "text/html"
+        }
+      },
+      "id": "5b7431ba-74e4-4d65-901a-128fe7862eda",
+      "name": "HTML to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Prepare File').first().json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Prepare File').first().json.folderId }}"
+        },
+        "options": {
+          "simplifyOutput": false
+        }
+      },
+      "id": "5edae77f-02c9-4f2f-9e8e-ad8e4496f3f7",
+      "name": "Upload to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3808,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('בניית HTML').first().json.recordId }}",
+            "Status": "Error: Drive upload failed"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8c5b2a1a-7ea4-41ba-8897-f3eee09da529",
+      "name": "Mark Upload Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        272
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('בניית HTML').first().json.recordId }}",
+            "PdfUrl": "={{ $json.webViewLink || ('https://drive.google.com/file/d/' + $json.id + '/view') }}",
+            "Status": "Issued"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "PdfUrl",
+              "displayName": "PdfUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fe0de949-f7cf-4aca-aa27-23ae7f262711",
+      "name": "Mark Invoice as Issued",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "id": "9d7ef100-7697-4bda-9777-f074a08a34e9",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3400,
+        500
+      ],
+      "parameters": {
+        "mode": "each",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "Upload to Drive (3 retries failed)",
+            "errorMessage": "={{ $json.fields.Status }}",
+            "recordId": "={{ $json.fields.InvoiceNumber || $json.id }}",
+            "recordUrl": "=https://airtable.com/appqhE9Akky4A8xpb/tbl6iV59fqsXYIjDW/{{ $json.id }}",
+            "details": "=File: {{ $('Prepare File').first().json.fileName }} | Folder id: {{ $('Prepare File').first().json.folderId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Minute": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Invoices": {
+      "main": [
+        [
+          {
+            "node": "One Invoice at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "בניית HTML": {
+      "main": [
+        [
+          {
+            "node": "Find Invoices Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Invoices Folder": {
+      "main": [
+        [
+          {
+            "node": "Invoices Folder Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoices Folder Exists?": {
+      "main": [
+        [
+          {
+            "node": "Invoices Folder Id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Invoices Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoices Folder Id": {
+      "main": [
+        [
+          {
+            "node": "Find Year Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Invoices Folder": {
+      "main": [
+        [
+          {
+            "node": "Invoices Folder Id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Invoice at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "בניית HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Year Folder": {
+      "main": [
+        [
+          {
+            "node": "Year Folder Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Year Folder Exists?": {
+      "main": [
+        [
+          {
+            "node": "Year Folder Id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Year Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Year Folder Id": {
+      "main": [
+        [
+          {
+            "node": "Find Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Year Folder": {
+      "main": [
+        [
+          {
+            "node": "Year Folder Id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Month Folder Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Month Folder Exists?": {
+      "main": [
+        [
+          {
+            "node": "Prepare File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Month Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare File": {
+      "main": [
+        [
+          {
+            "node": "HTML to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Month Folder": {
+      "main": [
+        [
+          {
+            "node": "Prepare File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML to File": {
+      "main": [
+        [
+          {
+            "node": "Upload to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Drive": {
+      "main": [
+        [
+          {
+            "node": "Mark Invoice as Issued",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Upload Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Invoice as Issued": {
+      "main": [
+        [
+          {
+            "node": "One Invoice at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Upload Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error to Manager": {
+      "main": [
+        [
+          {
+            "node": "One Invoice at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "errorWorkflow": "k4V1DVp2z7NisXXS"
+  },
+  "meta": {
+    "description": "ERP WF8: every minute, takes Pending invoices, builds Hebrew RTL HTML invoice (₪), saves to Drive FinalProjectInvoicesFolder/YYYY/MM, sets PdfUrl and Status=Issued (or Error)."
+  },
+  "tags": [],
+  "active": false
+}

@@ -1,0 +1,681 @@
+{
+  "name": "FINAL_PROJECT_INVOICES_WF1_Validate_VAT",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb"
+        },
+        "tableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW"
+        },
+        "triggerField": "Created",
+        "additionalFields": {
+          "fields": "InvoiceNumber,CustomerId,Amount,Status,Created,InvoiceDate,DocType"
+        }
+      },
+      "id": "0441bacd-cf73-425c-ab3f-831a01246473",
+      "name": "New Invoice Created",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "recordId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "customerId",
+              "value": "={{ ($json.fields.CustomerId || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "amount",
+              "value": "={{ Number($json.fields.Amount) || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "existingNumber",
+              "value": "={{ ($json.fields.InvoiceNumber || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "docType",
+              "value": "={{ ($json.fields.DocType || 'חשבונית מס').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "invoiceDate",
+              "value": "={{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10) }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "vatRate",
+              "value": "={{ ($json.fields.InvoiceDate || $json.fields.Created || $now.toISO()).slice(0, 10) < '2025-01-01' ? 0.17 : 0.18 }}",
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "validationError",
+              "value": "={{ !($json.fields.CustomerId || '').trim() ? 'Missing CustomerId' : (!(Number($json.fields.Amount) > 0) ? 'Amount must be greater than 0' : (!['חשבונית מס', 'קבלה', 'חשבונית'].includes(($json.fields.DocType || 'חשבונית מס').trim()) ? 'Invalid DocType' : '')) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "db04978b-78b2-493b-9c81-032f60911d6c",
+      "name": "Normalize Invoice Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.validationError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d3c2a89a-6168-434a-a3a4-d2fa123118b4",
+      "name": "Is Invoice Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "f93c7757-e8ca-43a6-ac43-71fccb8c2b72",
+      "name": "Attach Last Number",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1200,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.recordId }}",
+            "Status": "=Error: {{ $json.validationError }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "330e0173-e30d-470e-b0db-3bcd14061f46",
+      "name": "Mark Invoice as Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        144
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "filterByFormula": "REGEX_MATCH({InvoiceNumber}, '^INV-[0-9]+$')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "InvoiceNumber"
+          ]
+        },
+        "sort": {
+          "property": [
+            {
+              "field": "InvoiceNumber",
+              "direction": "desc"
+            }
+          ]
+        }
+      },
+      "id": "f3b250aa-4fde-41a9-8f2b-833eab2b31ed",
+      "name": "Get Last Invoice Number",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        432
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "lastNumber",
+              "value": "={{ ($json.fields?.InvoiceNumber || $json.InvoiceNumber) ? parseInt(($json.fields?.InvoiceNumber || $json.InvoiceNumber).replace('INV-', ''), 10) : 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a6d3b87-47ec-4b09-94e7-8c58123878d9",
+      "name": "Extract Last Number",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        960,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "invoiceNumber",
+              "value": "={{ $json.existingNumber || ('INV-' + String($json.lastNumber + $itemIndex + 1).padStart(4, '0')) }}",
+              "type": "string"
+            },
+            {
+              "id": "d2",
+              "name": "vatAmount",
+              "value": "={{ Math.round($json.amount * $json.vatRate * 100) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "d3",
+              "name": "total",
+              "value": "={{ Math.round($json.amount * (1 + $json.vatRate) * 100) / 100 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5bcfb2de-3c1c-4b9b-95d4-d4e01fca30ac",
+      "name": "Calculate VAT and Number",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl6iV59fqsXYIjDW",
+          "cachedResultName": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.recordId }}",
+            "InvoiceNumber": "={{ $json.invoiceNumber }}",
+            "VatAmount": "={{ $json.vatAmount }}",
+            "Total": "={{ $json.total }}",
+            "InvoiceDate": "={{ $json.invoiceDate }}",
+            "Status": "Pending",
+            "DocType": "={{ $json.docType }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "InvoiceNumber",
+              "displayName": "InvoiceNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DocType",
+              "displayName": "DocType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "VatAmount",
+              "displayName": "VatAmount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "InvoiceDate",
+              "displayName": "InvoiceDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "20a341ee-a1df-4137-aeee-6f81f4ae1831",
+      "name": "Save Invoice as Pending",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## WF1 - Invoice validation & VAT\nTriggers on every new Invoices record (polls each minute on the Created field).\n\n**Valid** (CustomerId present, Amount > 0, DocType one of חשבונית מס / קבלה / חשבונית; empty = חשבונית מס): assigns running InvoiceNumber (INV-0001...), VAT by invoice date (InvoiceDate, or Created if empty): **17% before 01/01/2025, 18% from then**. Writes DocType, VatAmount, Total, InvoiceDate, Status = Pending -> picked up by WF8.\n\n**Invalid**: Status = \"Error: <reason>\" + email to manager, and stops (error handling #1).\n\nAirtable writes retry 3 times (error handling #2).",
+        "height": 200,
+        "width": 780,
+        "color": 4
+      },
+      "id": "35352f31-020a-478d-b541-9635244a4888",
+      "name": "About WF1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -144
+      ]
+    },
+    {
+      "id": "a169e1d9-777c-4627-8cdf-61e8d7dd420b",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        144
+      ],
+      "parameters": {
+        "mode": "each",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "Validate invoice",
+            "errorMessage": "={{ $json.fields.Status }}",
+            "recordId": "={{ $json.fields.InvoiceNumber || $json.id }}",
+            "recordUrl": "=https://airtable.com/appqhE9Akky4A8xpb/tbl6iV59fqsXYIjDW/{{ $json.id }}",
+            "details": "=CustomerId: {{ $json.fields.CustomerId || '(empty)' }} | Amount: {{ $json.fields.Amount ?? '(empty)' }} | DocType: {{ $json.fields.DocType || '(empty)' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "New Invoice Created": {
+      "main": [
+        [
+          {
+            "node": "Normalize Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Is Invoice Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Invoice Valid?": {
+      "main": [
+        [
+          {
+            "node": "Attach Last Number",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Last Invoice Number",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Invoice as Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Last Number": {
+      "main": [
+        [
+          {
+            "node": "Calculate VAT and Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Last Invoice Number": {
+      "main": [
+        [
+          {
+            "node": "Extract Last Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Last Number": {
+      "main": [
+        [
+          {
+            "node": "Attach Last Number",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Calculate VAT and Number": {
+      "main": [
+        [
+          {
+            "node": "Save Invoice as Pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Invoice as Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "errorWorkflow": "k4V1DVp2z7NisXXS"
+  },
+  "meta": {
+    "description": "ERP WF1: on new Airtable invoice, validates CustomerId/Amount/DocType, assigns running INV-#### number, computes VAT (17% before 2025-01-01, else 18%) and Total, sets Status Pending (or Error: reason)."
+  },
+  "tags": [],
+  "active": false
+}

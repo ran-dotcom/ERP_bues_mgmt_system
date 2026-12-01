@@ -1,0 +1,685 @@
+{
+  "name": "FINAL_PROJECT_LEADS_WF3_Cold_Email_Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "dd4c6a0f-8758-4d5b-9f28-3afd580d15f3",
+      "name": "Every 3 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "filterByFormula": "{Status} = 'New'",
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "Name",
+            "Email",
+            "Company",
+            "Status",
+            "Created"
+          ]
+        },
+        "sort": {
+          "property": [
+            {
+              "field": "Created"
+            }
+          ]
+        }
+      },
+      "id": "7b7fa66d-9374-459d-836d-246fe023aa87",
+      "name": "Get Next New Lead",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a first-contact sales email to this lead:\nName: {{ $json.fields.Name || \"\" }}\nCompany: {{ $json.fields.Company || \"(unknown)\" }}\nEmail: {{ $json.fields.Email }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the sales agent of \"אלקטרו-פלוס בע\"מ\" (Electro-Plus Ltd), an Israeli electronics business (HaBarzel St 10, Tel Aviv, phone 03-555-1234).\n\nYour job: write ONE short, friendly, personal cold email in Hebrew to a new lead.\n\nSteps:\n1. Call the \"Search Products\" tool once to see what is in stock.\n2. Pick 1-3 products that could fit the lead (guess from the company name if possible). If the tool returns nothing, talk about the business in general (consumer electronics, computers, accessories, B2B pricing) and do not invent product names or prices.\n3. Write the email.\n\nRules:\n- Hebrew, polite, max ~120 words, no pushy language, no made-up discounts or facts.\n- Address the lead by first name. If the company is known, mention it.\n- End with a soft call to action: invite them to reply to this email.\n- Sign as: צוות המכירות, אלקטרו-פלוס בע\"מ, 03-555-1234.\n- prices in ILS with the ₪ sign.\n\nOutput: subject (short, Hebrew, no emojis) and bodyHtml (simple HTML using only <p>, <ul>, <li>, <b>, <br>; no <html>/<body> tags).",
+          "maxIterations": 5
+        }
+      },
+      "id": "3b454696-a844-4137-9cfa-cab71739054f",
+      "name": "Write Cold Email",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5.4-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "cc8eedc5-2b08-47e5-86cf-6d761c4f184c",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mIcuGv0DSwdKmg34",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns the in-stock products of the business (Name, Category, Price in ILS, Description). Call it once before writing the email. May return an empty list.",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbljBLzg5drIx3rqg",
+          "cachedResultName": "Products"
+        },
+        "filterByFormula": "{InStock}",
+        "returnAll": false,
+        "limit": 20,
+        "options": {
+          "fields": [
+            "Name",
+            "Category",
+            "Price",
+            "Description"
+          ]
+        }
+      },
+      "id": "48b40e09-c83a-4914-9642-6b2afe8a8015",
+      "name": "Search Products",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        528
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"subject\": \"נושא המייל\", \"bodyHtml\": \"<p>שלום דנה,</p><p>...</p>\" }"
+      },
+      "id": "789f38aa-5791-414f-997e-f06b59e94e37",
+      "name": "Email Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        704,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get Next New Lead').item.json.fields.Email }}",
+        "subject": "={{ $json.output.subject }}",
+        "message": "=<div dir=\"rtl\" style=\"font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6;\">{{ $json.output.bodyHtml }}</div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "אלקטרו-פלוס - מכירות"
+        }
+      },
+      "id": "812a0dd0-1bc4-4c6f-b490-1fca884c023f",
+      "name": "Send Cold Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "fc94eb10-f7c7-4697-9209-3e8562c54d1a",
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NW3bfUsJsOCiKBpM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Get Next New Lead').item.json.id }}",
+            "Status": "Contacted",
+            "ContactedAt": "={{ $now.toISO() }}",
+            "ThreadId": "={{ $json.threadId }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ContactedAt",
+              "displayName": "ContactedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ThreadId",
+              "displayName": "ThreadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3fef0509-1d84-4bd2-9043-86dfade57a2e",
+      "name": "Mark Lead as Contacted",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "step",
+              "value": "Write cold email (AI agent)",
+              "type": "string"
+            },
+            {
+              "id": "e2",
+              "name": "reason",
+              "value": "AI email generation failed",
+              "type": "string"
+            },
+            {
+              "id": "e3",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5f92828-3889-4603-a0da-5a0e9699ccdd",
+      "name": "AI Writing Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "step",
+              "value": "Send cold email (Gmail)",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "reason",
+              "value": "Email send failed",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e520abbd-7209-4824-8de7-32f781aed14e",
+      "name": "Email Send Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbl2Y8qcfM6oyGjIb",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Get Next New Lead').item.json.id }}",
+            "Status": "=Error: {{ $json.reason }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d8cbb812-9122-4404-b768-c16bea701ad5",
+      "name": "Mark Lead as Error",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "={{ $('AI Writing Failed').isExecuted ? $('AI Writing Failed').item.json.step : $('Email Send Failed').item.json.step }}",
+            "errorMessage": "={{ $json.fields.Status }}",
+            "recordId": "={{ $json.fields.Name || $json.id }}",
+            "recordUrl": "=https://airtable.com/appqhE9Akky4A8xpb/tbl2Y8qcfM6oyGjIb/{{ $json.id }}",
+            "details": "=Email: {{ $json.fields.Email || '(empty)' }} | Technical error: {{ $('AI Writing Failed').isExecuted ? $('AI Writing Failed').item.json.technical : $('Email Send Failed').item.json.technical }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "6c0ee83f-de10-4eab-a7f3-8ec505168dcb",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1520,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## WF3 - Sales agent: cold emails\nEvery 3 hours, takes the **oldest** lead with Status = New (one lead per run).\n\nThe AI agent (gpt-5.4-mini) checks in-stock Products and writes a short Hebrew email; Gmail sends it.\n\n**Success:** Status = Contacted, ContactedAt = now, ThreadId = Gmail thread (WF4 checks it for replies).\n\n**Failure** (AI or Gmail, after retries): Status = \"Error: <reason>\" + email to manager.",
+        "height": 220,
+        "width": 640,
+        "color": 4
+      },
+      "id": "5a968b81-ae0c-4f92-ae23-429187d50828",
+      "name": "Sticky Note dafa6c48",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -128
+      ]
+    }
+  ],
+  "connections": {
+    "Every 3 Hours": {
+      "main": [
+        [
+          {
+            "node": "Get Next New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Next New Lead": {
+      "main": [
+        [
+          {
+            "node": "Write Cold Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Cold Email": {
+      "main": [
+        [
+          {
+            "node": "Send Cold Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Writing Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Cold Email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Products": {
+      "ai_tool": [
+        [
+          {
+            "node": "Write Cold Email",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write Cold Email",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Cold Email": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead as Contacted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Send Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Writing Failed": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead as Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Send Failed": {
+      "main": [
+        [
+          {
+            "node": "Mark Lead as Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Lead as Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP WF3: every 3h takes the oldest lead with Status New, AI agent (gpt-5.4-mini + products tool) writes a Hebrew cold email, Gmail sends it, Status=Contacted + ThreadId. Failures -> Error + manager email."
+  },
+  "tags": [],
+  "active": false
+}

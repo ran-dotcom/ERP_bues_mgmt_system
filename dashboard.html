@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERP-AI — לוח בקרה</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c8cf8'/%3E%3Cstop offset='1' stop-color='%232dd4bf'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M18 5 9 18h6l-1 9 9-13h-6z' fill='%23fff'/%3E%3C/svg%3E">
+<!--
+  ERP-AI dashboard for אלקטרו-פלוס בע"מ.
+  All data goes through the n8n webhook WF13 (FINAL_PROJECT_APP_WF13_Dashboard_API).
+  The browser never holds an Airtable token: it only sends the app API key (X-API-Key),
+  which the user types in once and is kept in this browser's localStorage. Nothing secret is in this file.
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #a0c4e2; --panel: #fff; --ink: #1f2433; --dim: #6b7385;
+    --line: #e6e9f2; --accent: #5b6cf0; --accent-2: #2dd4bf; --accent-soft: #eef0fe;
+    --danger: #c0392b; --ok: #1a7f4b;
+    --shadow: 0 1px 2px #1f243306, 0 6px 18px #5b6cf00f;
+  }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 system-ui, "Segoe UI", Arial, sans-serif; margin: 0; display: flex;
+         height: 100vh; background: var(--bg); color: var(--ink); }
+  .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+         stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  button .ico + span, button .ico + b { margin-inline-start: 6px; }
+
+  nav { width: 220px; flex: none; padding: 16px 12px; overflow: auto;
+        background: linear-gradient(180deg, #ffffffcc 0%, #ffffffa6 100%); backdrop-filter: blur(6px);
+        border-inline-start: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; margin: 0 4px 18px; }
+  .brand .logo { width: 36px; height: 36px; flex: none; filter: drop-shadow(0 3px 6px #5b6cf033); }
+  .brand b { display: block; font-size: 15px; letter-spacing: -.2px; }
+  .brand small { display: block; font-size: 11px; color: var(--dim); }
+  nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start;
+               padding: 9px 10px; margin-bottom: 3px; border: 0; background: none; border-radius: 9px;
+               cursor: pointer; font: inherit; color: #3d4457; }
+  nav button .ico { width: 18px; height: 18px; color: #8a92a8; }
+  nav button:hover { background: #ffffffb3; }
+  nav button.on { background: #fff; color: var(--accent); font-weight: 600; box-shadow: var(--shadow); }
+  nav button.on .ico { color: var(--accent); }
+
+  main { flex: 1; padding: 18px 20px; overflow: auto; min-width: 0; }
+  header { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  header .grow { flex: 1; }
+
+  input, textarea, select { font: inherit; padding: 7px 10px; border: 1px solid var(--line);
+                            border-radius: 7px; background: var(--panel); color: var(--ink); }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px;
+                                              border-color: var(--accent); }
+  button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px;
+           background: var(--panel); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; }
+  button:hover { background: #f7f8fd; }
+  button:disabled { opacity: .45; cursor: default; }
+  .primary { background: linear-gradient(135deg, #6a7bf5, #5b6cf0); border-color: transparent; color: #fff; font-weight: 500;
+             box-shadow: 0 2px 8px #5b6cf040; }
+  .primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, #6a7bf5, #5b6cf0); }
+  .soft { background: #e9f8f5; border-color: #c6eee6; color: #0f766e; font-weight: 500; }
+  .soft:hover { background: #dcf4ef; }
+  .iconbtn { padding: 7px 9px; color: var(--dim); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+          box-shadow: var(--shadow); overflow: auto; max-height: calc(100vh - 150px); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  th, td { padding: 9px 12px; text-align: start; border-bottom: 1px solid #eef0f6;
+           max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th { background: #f7f8fd; position: sticky; top: 0; z-index: 1; font-size: 12px;
+       font-weight: 600; color: #5d6580; box-shadow: 0 1px 0 var(--line); }
+  tbody tr:nth-child(even) { background: #fbfcfe; }
+  tbody tr:hover { background: #f3f5ff; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+          background: #f0f2f6; color: #535b6b; }
+  .pill.green { background: #e6f6ee; color: #1a7f4b; }
+  .pill.amber { background: #fff3df; color: #9a5b0b; }
+  .pill.red { background: #fdeceb; color: #b42318; }
+  .pill.blue { background: #e9eefe; color: #3b4fd8; }
+  .pill.purple { background: #f1ecfd; color: #6941c6; }
+  .pill.teal { background: #e3f7f4; color: #0f766e; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td:last-child { white-space: nowrap; }
+  td:last-child button { padding: 4px 6px; border-color: transparent; background: none; opacity: .5; color: var(--accent); }
+  tr:hover td:last-child button { opacity: 1; }
+  td:last-child button:hover { background: var(--accent-soft); border-color: #dfe3fd; }
+  td a { color: var(--accent); }
+
+  dialog { border: 0; border-radius: 12px; padding: 20px 22px; min-width: 460px; max-height: 86vh;
+           box-shadow: 0 12px 40px #1c202433; color: var(--ink); background: var(--panel); }
+  dialog::backdrop { background: #1c202455; }
+  dialog h3 { margin: 0 0 14px; font-size: 16px; }
+  dialog label { display: block; margin-bottom: 10px; }
+  dialog label span { display: block; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
+  dialog label em { font-style: normal; font-size: 11px; }
+  dialog input, dialog textarea, dialog select { width: 100%; }
+  dialog input[type=checkbox] { width: auto; }
+  dialog p { display: flex; gap: 8px; margin: 16px 0 0; }
+
+  .msg { white-space: pre-wrap; margin-bottom: 10px; }
+  .msg:empty { display: none; }
+  .msg.err { color: var(--danger); background: #fef3f2; border: 1px solid #fecdca; border-radius: 8px; padding: 8px 12px; }
+  .msg.ok { color: var(--ok); background: #ecfdf3; border: 1px solid #abefc6; border-radius: 8px; padding: 8px 12px; }
+  .muted { color: var(--dim); font-size: 13px; }
+  header .muted, main > p .muted { color: #1f3550; font-weight: 500; }
+  body { background: linear-gradient(160deg, #b3d1ea 0%, #a0c4e2 45%, #93bbdc 100%); }
+  .ltr { direction: ltr; text-align: start; }
+
+  /* chat panel */
+  aside { width: 360px; flex: none; background: var(--panel); border-inline-end: 1px solid var(--line);
+          display: flex; flex-direction: column; }
+  aside[hidden] { display: none; }
+  aside h2 { font-size: 15px; margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--line);
+             display: flex; align-items: center; gap: 8px; background: linear-gradient(90deg, #eef1fd, #e9f8f5); }
+  aside h2 .ico { color: var(--accent); width: 18px; height: 18px; }
+  aside h2 .grow { flex: 1; }
+  aside h2 button { padding: 3px 8px; font-size: 12px; }
+  #log { flex: 1; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { padding: 8px 11px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; word-wrap: break-word; }
+  .me { background: linear-gradient(135deg, #6a7bf5, #5b6cf0); color: #fff; align-self: flex-start; }
+  .bot { background: #f1f3fa; align-self: flex-end; }
+  .bot.err { background: #fef3f2; color: var(--danger); }
+  #chatForm { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+  #chatInput { flex: 1; resize: none; }
+
+  /* ---------- user theme: side menu #85c7de, tables #a594f9 ---------- */
+  nav { background: #85c7de; backdrop-filter: none; border-inline-start: 1px solid #6fb6cf; }
+  .brand b { color: #12324a; }
+  .brand small { color: #2a5068; }
+  nav button { color: #163a52; }
+  nav button .ico { color: #2c6582; }
+  nav button:hover { background: #ffffff59; }
+  nav button.on { background: #fff; color: #1d5c7a; box-shadow: 0 2px 8px #12324a26; }
+  nav button.on .ico { color: #1d5c7a; }
+
+  .card { background: #a594f9; border-color: #9282f0; box-shadow: 0 6px 20px #4b3fa833; }
+  th, td { border-bottom-color: #ffffff38; color: #1b1640; }
+  th { background: #9584ef; color: #1b1640; box-shadow: 0 1px 0 #ffffff40; }
+  tbody tr:nth-child(even) { background: #ab9bfa; }
+  tbody tr:hover { background: #b9acfb; }
+  td a { color: #1b1640; font-weight: 600; text-decoration: underline; }
+  td:last-child button { color: #1b1640; opacity: .6; }
+  td:last-child button:hover { background: #ffffff4d; border-color: #ffffff66; }
+  .pill { box-shadow: 0 0 0 1px #ffffff55; }
+
+  /* ---------- connect screen / connected badge ---------- */
+  section[hidden] { display: none; }
+  .login { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 40px); }
+  .logincard { width: 370px; background: #fff; border-radius: 16px; padding: 26px 28px;
+               box-shadow: 0 14px 44px #12324a33; }
+  .logincard .brand { margin: 0 0 14px; }
+  .logincard h2 { font-size: 16px; margin: 0 0 16px; }
+  .logincard label { display: block; margin-bottom: 12px; }
+  .logincard label span { display: block; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .logincard label em { font-style: normal; font-size: 11px; }
+  .logincard input { width: 100%; }
+  .logincard details { margin: 0 0 14px; font-size: 13px; color: var(--dim); }
+  .logincard summary { cursor: pointer; margin-bottom: 8px; }
+  .logincard .primary { width: 100%; justify-content: center; padding: 10px; font-size: 15px; }
+  .who { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+         background: #ffffffd9; color: #1f3550; font-size: 13px; }
+  .who::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
+                 box-shadow: 0 0 0 3px #22c55e33; }
+  #logout { background: #fff; color: #9b2c2c; border-color: #f3d0d0; }
+  #logout:hover { background: #fff5f5; }
+</style>
+
+<nav id="nav"></nav>
+<main>
+  <!-- shown while disconnected: no data at all, only the connect form -->
+  <section id="login" class="login">
+    <form id="loginForm" class="logincard">
+      <div id="loginBrand"></div>
+      <h2>התחברות ללוח הבקרה</h2>
+      <label><span>שם משתמש <em class="muted">(לתצוגה בלבד)</em></span>
+        <input id="user" placeholder="למשל: רן" autocomplete="username"></label>
+      <label><span>מפתח API</span>
+        <input id="key" type="password" class="ltr" autocomplete="current-password" required></label>
+      <details><summary>הגדרות מתקדמות</summary>
+        <label><span>כתובת ה-API (Webhook)</span><input id="url" class="ltr"></label></details>
+      <div id="loginMsg" class="msg"></div>
+      <button id="connect" class="primary">התחבר</button>
+    </form>
+  </section>
+
+  <!-- shown only after a successful connection -->
+  <section id="app" hidden>
+    <header>
+      <input id="q" placeholder="סינון שורות..." size="20">
+      <button id="new" class="primary"><i data-ico="plus"></i><span>רשומה חדשה</span></button>
+      <button id="refresh" title="רענון" class="iconbtn"><i data-ico="refresh"></i></button>
+      <span id="status" class="muted"></span>
+      <span class="grow"></span>
+      <button id="chatToggle" class="soft"><i data-ico="sparkle"></i><span>עוזר AI</span></button>
+      <span id="who" class="who"></span>
+      <button id="logout"><i data-ico="logout"></i><span>התנתק</span></button>
+    </header>
+    <div id="msg" class="msg"></div>
+    <div class="card"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+    <p><button id="more" hidden>טען עוד</button></p>
+  </section>
+</main>
+
+<aside id="chat" hidden>
+  <h2><i data-ico="sparkle"></i> עוזר AI למנהל <span class="grow"></span><button id="chatReset" title="שיחה חדשה">שיחה חדשה</button></h2>
+  <div id="log"></div>
+  <form id="chatForm">
+    <textarea id="chatInput" rows="2" placeholder="למשל: כמה הכנסות היו החודש?"></textarea>
+    <button class="primary" id="chatSend">שלח</button>
+  </form>
+</aside>
+
+<dialog id="dlg"><form id="form" method="dialog"></form></dialog>
+
+<script>
+const DEFAULT_URL = 'https://n8n.ranshahar.com/webhook/erp-app';
+
+// English (Airtable) -> Hebrew. Anything missing falls back to the original name.
+const HE = {
+  // tables
+  Invoices: 'חשבוניות', Leads: 'לידים', Products: 'מוצרים', Tasks: 'משימות',
+  // invoices
+  InvoiceNumber: 'מספר מסמך', CustomerId: 'מזהה לקוח', Amount: 'סכום לפני מע"מ', VatAmount: 'מע"מ',
+  Total: 'סה"כ כולל מע"מ', InvoiceDate: 'תאריך מסמך', DocType: 'סוג מסמך', PdfUrl: 'קישור למסמך',
+  // leads
+  Name: 'שם', Email: 'אימייל', Company: 'חברה', ContactedAt: 'נשלח מייל', ThreadId: 'מזהה שרשור Gmail',
+  RepliedAt: 'תאריך מענה', ReplySummary: 'סיכום המענה',
+  // products
+  Category: 'קטגוריה', Price: 'מחיר', Description: 'תיאור', InStock: 'במלאי',
+  // tasks
+  Title: 'כותרת', DueDate: 'תאריך יעד', Notes: 'הערות', Source: 'מקור',
+  // common
+  Status: 'סטטוס', Created: 'נוצר',
+};
+const TYPES = {
+  singleLineText: 'טקסט', multilineText: 'טקסט ארוך', richText: 'טקסט מעוצב', email: 'אימייל',
+  phoneNumber: 'טלפון', url: 'קישור', number: 'מספר', currency: 'מטבע', percent: 'אחוז',
+  date: 'תאריך', dateTime: 'תאריך ושעה', checkbox: 'סימון', singleSelect: 'בחירה',
+  multipleSelects: 'בחירה מרובה', rating: 'דירוג', duration: 'משך', createdTime: 'נוצר',
+};
+const NUM = ['number', 'currency', 'percent', 'duration', 'rating'];
+const he = s => HE[s] || s;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+
+// ---------- icons (inline SVG, no external files) ----------
+const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  Invoices: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  Leads: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+  Products: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  Tasks: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 10v10"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+};
+const ico = name => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.table}</svg>`;
+document.querySelectorAll('i[data-ico]').forEach(i => { i.outerHTML = ico(i.dataset.ico); });
+const BRAND = `<div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c8cf8"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#fff"/></svg><div><b>ERP-AI</b><small>לוח בקרה — אלקטרו-פלוס</small></div></div>`;
+$('nav').innerHTML = BRAND;
+
+// Status -> soft colour pill
+function pillClass(s) {
+  s = String(s);
+  if (/^Error|Not Interested/.test(s)) return 'red';
+  if (/^(Issued|Done)$|Interested$/.test(s)) return 'green';
+  if (/^Replied/.test(s)) return 'purple';
+  if (/^(Pending|Contacted)$/.test(s)) return 'amber';
+  if (/^(New|Open)$/.test(s)) return 'blue';
+  return '';
+}
+
+let url = localStorage.erpUrl || DEFAULT_URL, key = localStorage.erpKey || '', user = localStorage.erpUser || '';
+let tables = [], table = null, records = [], offset = null;
+$('url').value = url; $('key').value = key; $('user').value = user;
+$('loginBrand').innerHTML = BRAND;
+
+// ---------- API (WF13) ----------
+async function api(payload) {
+  if (!key) throw new Error('יש להזין מפתח API');
+  let r;
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) { throw new Error('אין חיבור לשרת (' + e.message + ')'); }
+  if (r.status === 401 || r.status === 403) throw new Error('מפתח API שגוי');
+  let j = {};
+  try { j = await r.json(); } catch { throw new Error('תשובה לא תקינה מהשרת (HTTP ' + r.status + ')'); }
+  if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function show(text, kind = 'err') {
+  const box = $('app').hidden ? $('loginMsg') : $('msg');
+  box.className = 'msg ' + kind;
+  box.textContent = text ? (kind === 'err' ? 'שגיאה: ' : '') + text : '';
+}
+
+// Connected = the API answered the schema call with this key. Only then are tables, data and chat shown.
+function setConnected(on) {
+  $('login').hidden = on;
+  $('app').hidden = !on;
+  if (on) {
+    $('who').innerHTML = `משתמש <b>${esc(user || 'מנהל')}</b> מחובר כרגע`;
+  } else {
+    $('nav').innerHTML = BRAND;
+    $('chat').hidden = true;
+  }
+}
+
+async function connect(ev) {
+  ev?.preventDefault();
+  url = $('url').value.trim() || DEFAULT_URL; key = $('key').value.trim(); user = $('user').value.trim();
+  show();
+  if (!key) { show('יש להזין מפתח API'); return; }
+  const btn = $('connect');
+  btn.disabled = true; btn.textContent = 'מתחבר...';
+  try {
+    tables = (await api({ action: 'schema' })).tables;
+    localStorage.erpUrl = url; localStorage.erpKey = key; localStorage.erpUser = user;
+    setConnected(true);
+    $('nav').innerHTML = BRAND;
+    tables.forEach(t => {
+      const b = document.createElement('button');
+      b.innerHTML = ico(t.name) + `<span>${esc(he(t.name))}</span>`;
+      b.dataset.id = t.id;
+      b.onclick = () => openTable(t);
+      $('nav').append(b);
+    });
+    if (tables.length) openTable(tables[0]);
+  } catch (e) {
+    // forget a saved key only when the server rejected it (not on a network hiccup)
+    if (e.message === 'מפתח API שגוי') delete localStorage.erpKey;
+    key = '';
+    setConnected(false); show(e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'התחבר';
+  }
+}
+
+function disconnect() {
+  key = ''; delete localStorage.erpKey; $('key').value = '';
+  tables = []; table = null; records = []; offset = null;
+  $('head').innerHTML = ''; $('body').innerHTML = ''; $('q').value = ''; $('more').hidden = true;
+  $('log').innerHTML = ''; sessionId = newSession();
+  show(); setConnected(false);
+  show('התנתקת בהצלחה.', 'ok');
+}
+
+async function openTable(t) {
+  table = t; offset = null; records = [];
+  [...$('nav').querySelectorAll('button')].forEach(b => b.classList.toggle('on', b.dataset.id === t.id));
+  $('new').disabled = !t.canCreate;
+  await load();
+}
+
+async function load() {
+  if (!table) return;
+  $('status').textContent = 'טוען...';
+  try {
+    const j = await api({ action: 'list', table: table.name, offset: offset || '' });
+    records.push(...j.records);
+    offset = j.offset || null;
+    $('more').hidden = !offset;
+    render();
+  } catch (e) { show(e.message); $('status').textContent = ''; }
+}
+
+function reload() { offset = null; records = []; return load(); }
+
+// ---------- table ----------
+const cell = v => v == null ? '' : Array.isArray(v) ? v.map(cell).join(', ')
+  : typeof v === 'object' ? (v.name ?? v.url ?? JSON.stringify(v))
+  : typeof v === 'boolean' ? (v ? '✓' : '') : String(v);
+
+function fmt(f, v) {
+  if (v == null || v === '') return '';
+  if (f.type === 'currency') return '₪' + Number(v).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (f.type === 'dateTime' || f.type === 'createdTime') return new Date(v).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
+  return cell(v);
+}
+
+function render() {
+  if (!table) return;
+  const cols = table.fields;
+  $('status').textContent = `${records.length} שורות` + (table.canUpdate ? '' : ' · לקריאה והוספה בלבד');
+  $('head').innerHTML = '<tr>' + cols.map(f => `<th>${esc(he(f.name))}</th>`).join('') + '<th></th></tr>';
+  const needle = $('q').value.toLowerCase();
+  $('body').innerHTML = '';
+  for (const rec of records) {
+    const vals = cols.map(f => fmt(f, rec.fields[f.name]));
+    if (needle && !vals.join(' ').toLowerCase().includes(needle)) continue;
+    const tr = document.createElement('tr');
+    tr.innerHTML = cols.map((f, i) => {
+      const v = vals[i];
+      if (f.type === 'url' && v) return `<td><a href="${esc(v)}" target="_blank" rel="noopener">פתח ↗</a></td>`;
+      if (f.name === 'Status' && v) return `<td title="${esc(v)}"><span class="pill ${pillClass(v)}">${esc(v)}</span></td>`;
+      if (f.type === 'checkbox' && v) return `<td><span class="pill teal">✓</span></td>`;
+      return `<td title="${esc(v)}">${esc(v)}</td>`;
+    }).join('');
+    const td = document.createElement('td');
+    if (table.canUpdate) {
+      const ed = document.createElement('button'); ed.innerHTML = ico('edit'); ed.title = 'עריכה';
+      ed.onclick = () => edit(rec);
+      td.append(ed);
+    }
+    tr.append(td); $('body').append(tr);
+  }
+}
+
+// ---------- create / edit ----------
+function input(f, val) {
+  const t = f.type, o = f.options || {};
+  if (t === 'singleSelect' || t === 'multipleSelects') {
+    const s = document.createElement('select');
+    if (t === 'multipleSelects') s.multiple = true; else s.append(new Option('', ''));
+    (o.choices || []).forEach(c => s.append(new Option(c.name, c.name)));
+    [].concat(val ?? []).forEach(v => [...s.options].forEach(op => { if (op.value === v) op.selected = true; }));
+    return s;
+  }
+  if (t === 'multilineText' || t === 'richText') {
+    const a = document.createElement('textarea'); a.rows = 3; a.value = val ?? ''; return a;
+  }
+  const i = document.createElement('input');
+  if (t === 'checkbox') { i.type = 'checkbox'; i.checked = !!val; return i; }
+  if (NUM.includes(t)) { i.type = 'number'; i.step = 'any'; }
+  else if (t === 'date') i.type = 'date';
+  else if (t === 'dateTime') i.type = 'datetime-local';
+  else if (t === 'email') { i.type = 'email'; i.className = 'ltr'; }
+  else if (t === 'url') { i.type = 'url'; i.className = 'ltr'; }
+  i.value = t === 'dateTime' && val ? val.slice(0, 16) : (val ?? '');
+  return i;
+}
+
+function edit(rec) {
+  const fields = table.fields.filter(f => f.writable);
+  $('form').innerHTML = `<h3>${rec ? 'עריכת רשומה' : 'רשומה חדשה'} — ${esc(he(table.name))}</h3>`;
+  if (!rec && table.name === 'Invoices')
+    $('form').insertAdjacentHTML('beforeend', '<p class="muted" style="display:block;margin:0 0 12px">מספר המסמך, המע"מ והסטטוס יחושבו אוטומטית (WF1), והמסמך יופק ל-Drive (WF8).</p>');
+  if (rec && table.name === 'Invoices')
+    $('form').insertAdjacentHTML('beforeend', '<p class="muted" style="display:block;margin:0 0 12px">שינוי יחשב מחדש את המע"מ והסה"כ, והמסמך יופק מחדש ל-Drive (WF8) עם קישור חדש. מספר המסמך נשמר (או יוקצה אם חסר).</p>');
+  if (!rec && table.name === 'Leads')
+    $('form').insertAdjacentHTML('beforeend', '<p class="muted" style="display:block;margin:0 0 12px">הליד ייבדק לכפילויות (WF2) ויקבל מייל היכרות אוטומטי (WF3).</p>');
+  const inputs = fields.map(f => {
+    const l = document.createElement('label');
+    l.innerHTML = `<span>${esc(he(f.name))} <em class="muted">${esc(TYPES[f.type] || f.type)}</em></span>`;
+    const el = input(f, rec?.fields[f.name]);
+    l.append(el); $('form').append(l);
+    return [f, el];
+  });
+  const bar = document.createElement('p');
+  const save = document.createElement('button'); save.textContent = 'שמור'; save.type = 'button'; save.className = 'primary';
+  const cancel = document.createElement('button'); cancel.textContent = 'ביטול'; cancel.type = 'button';
+  cancel.onclick = () => $('dlg').close();
+  save.onclick = async () => {
+    const out = {};
+    for (const [f, el] of inputs) {
+      let v;
+      if (f.type === 'checkbox') v = el.checked;
+      else if (f.type === 'multipleSelects') v = [...el.selectedOptions].map(o => o.value);
+      else if (el.value === '') v = null;
+      else if (NUM.includes(f.type)) v = Number(el.value);
+      else if (f.type === 'dateTime') v = new Date(el.value).toISOString();
+      else v = el.value;
+      out[f.name] = v;
+    }
+    save.disabled = true; show();
+    try {
+      const j = rec
+        ? await api({ action: 'update', table: table.name, id: rec.id, fields: out })
+        : await api({ action: 'create', table: table.name, fields: out });
+      $('dlg').close();
+      show(rec ? 'הרשומה עודכנה.' + (j.reissued ? ' המע"מ חושב מחדש, והמסמך יופק מחדש תוך כדקה.' : '')
+               : 'הרשומה נוצרה. ' + (j.note || ''), 'ok');
+      await reload();
+    } catch (e) { show(e.message); $('dlg').close(); }
+  };
+  bar.append(save, cancel); $('form').append(bar);
+  $('dlg').showModal();
+}
+
+// ---------- chat ----------
+let sessionId = localStorage.erpChatSession || newSession();
+function newSession() {
+  const s = 'web-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  localStorage.erpChatSession = s; return s;
+}
+function bubble(text, who) {
+  const d = document.createElement('div');
+  d.className = 'bubble ' + who; d.textContent = text;
+  $('log').append(d); $('log').scrollTop = $('log').scrollHeight;
+  return d;
+}
+async function sendChat(ev) {
+  ev?.preventDefault();
+  const text = $('chatInput').value.trim();
+  if (!text) return;
+  $('chatInput').value = ''; bubble(text, 'me');
+  const wait = bubble('...', 'bot');
+  $('chatSend').disabled = true;
+  try {
+    const j = await api({ action: 'chat', message: text, sessionId });
+    wait.textContent = j.reply;
+    if (/משימה|תזכורת/.test(text) && table?.name === 'Tasks') reload();
+  } catch (e) { wait.textContent = e.message; wait.classList.add('err'); }
+  $('chatSend').disabled = false; $('chatInput').focus();
+}
+$('chatForm').onsubmit = sendChat;
+$('chatInput').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) sendChat(e); };
+$('chatToggle').onclick = () => {
+  $('chat').hidden = !$('chat').hidden;
+  if (!$('chat').hidden) {
+    if (!$('log').children.length) bubble('שלום! אפשר לשאול על הכנסות ומע"מ, חשבוניות, לידים, מלאי ומשימות, או לבקש ממני להוסיף משימה.', 'bot');
+    $('chatInput').focus();
+  }
+};
+$('chatReset').onclick = () => { sessionId = newSession(); $('log').innerHTML = ''; bubble('התחלנו שיחה חדשה.', 'bot'); };
+
+// ---------- wiring ----------
+$('loginForm').onsubmit = connect;
+$('logout').onclick = disconnect;
+$('q').oninput = render;
+$('new').onclick = () => table && table.canCreate && edit(null);
+$('refresh').onclick = () => table && reload();
+$('more').onclick = load;
+setConnected(false);
+if (key) connect();
+</script>

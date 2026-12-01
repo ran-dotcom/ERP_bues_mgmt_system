@@ -1,0 +1,269 @@
+{
+  "name": "FINAL_PROJECT_ERRORS_Notify_Manager",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Generic error notifier\nSends a clear email to the manager for every error.\n\n**Reported Error** - called by other workflows (Execute Sub-workflow) from their error paths, e.g. WF1 \"Mark Invoice as Error\", WF8 \"Mark Upload Error\". Inputs: workflowName, step, errorMessage, recordId, recordUrl, details.\n\n**Workflow Crashed** - n8n runs this automatically when a workflow that has this set as its *Error Workflow* crashes (production runs only).\n\nManager email: set in **Email Manager** (sendTo).",
+        "height": 240,
+        "width": 760,
+        "color": 3
+      },
+      "id": "c97c8c98-98e6-41cc-8888-12d8a753c513",
+      "name": "Sticky Note b09617e9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "workflowName"
+            },
+            {
+              "name": "step"
+            },
+            {
+              "name": "errorMessage"
+            },
+            {
+              "name": "recordId"
+            },
+            {
+              "name": "recordUrl"
+            },
+            {
+              "name": "details"
+            }
+          ]
+        }
+      },
+      "id": "172c53a1-eb58-433d-857f-09679a6b644d",
+      "name": "Reported Error",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "kind",
+              "value": "שגיאה מטופלת",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "workflowName",
+              "value": "={{ $json.workflowName || 'Unknown workflow' }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "step",
+              "value": "={{ $json.step || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "r4",
+              "name": "errorMessage",
+              "value": "={{ $json.errorMessage || 'No message' }}",
+              "type": "string"
+            },
+            {
+              "id": "r5",
+              "name": "recordId",
+              "value": "={{ $json.recordId || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "link",
+              "value": "={{ $json.recordUrl || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "r7",
+              "name": "details",
+              "value": "={{ $json.details || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d8179851-7fee-4898-ada7-e72c4c083713",
+      "name": "Format Reported Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "aitests@ranshahar.com",
+        "subject": "=⚠️ {{ $json.kind }}: {{ $json.workflowName }} - {{ $json.errorMessage.slice(0, 80) }}",
+        "message": "=<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;text-align:right;color:#222\">\n<h2 style=\"color:#b03a2e;margin:0 0 12px\">⚠️ {{ $json.kind }} במערכת ה-ERP</h2>\n<table style=\"border-collapse:collapse\" cellpadding=\"8\">\n<tr><td style=\"background:#f4f6f7\"><b>תהליך</b></td><td dir=\"ltr\">{{ $json.workflowName }}</td></tr>\n<tr><td style=\"background:#f4f6f7\"><b>שלב</b></td><td dir=\"ltr\">{{ $json.step }}</td></tr>\n<tr><td style=\"background:#f4f6f7\"><b>שגיאה</b></td><td dir=\"ltr\" style=\"color:#b03a2e\"><b>{{ $json.errorMessage }}</b></td></tr>\n<tr><td style=\"background:#f4f6f7\"><b>רשומה</b></td><td dir=\"ltr\">{{ $json.recordId }}</td></tr>\n<tr><td style=\"background:#f4f6f7\"><b>זמן</b></td><td dir=\"ltr\">{{ $now.toFormat('dd/MM/yyyy HH:mm:ss') }}</td></tr>\n</table>\n{{ $json.link ? '<p><a href=\"' + $json.link + '\">פתיחה ←</a></p>' : '' }}\n{{ $json.details ? '<pre dir=\"ltr\" style=\"background:#f4f6f7;padding:8px;font-size:12px;white-space:pre-wrap\">' + $json.details + '</pre>' : '' }}\n<p style=\"color:#777;font-size:12px\">נשלח אוטומטית מ-FINAL_PROJECT_ERRORS_Notify_Manager</p>\n</div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "ERP Alerts"
+        }
+      },
+      "id": "893a3e7f-dfb6-4d1b-aaa7-9ebddde5e0cc",
+      "name": "Email Manager",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "e2a0ba4a-df04-48b7-857a-7d3b5bf96223",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "NW3bfUsJsOCiKBpM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "80541eae-6163-4e83-ba54-b65526811b08",
+      "name": "Workflow Crashed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "kind",
+              "value": "קריסת תהליך",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "workflowName",
+              "value": "={{ $json.workflow?.name || 'Unknown workflow' }}",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "step",
+              "value": "={{ $json.execution?.lastNodeExecuted || $json.trigger?.error?.node?.name || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "errorMessage",
+              "value": "={{ $json.execution?.error?.message || $json.trigger?.error?.message || 'No message' }}",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "recordId",
+              "value": "={{ $json.execution?.id ? 'Execution ' + $json.execution.id : '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "link",
+              "value": "={{ $json.execution?.url || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "details",
+              "value": "={{ ($json.execution?.error?.stack || '').slice(0, 1500) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d609440c-64f9-46cd-b8a1-2603d386e534",
+      "name": "Format Crash",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        192
+      ]
+    }
+  ],
+  "connections": {
+    "Reported Error": {
+      "main": [
+        [
+          {
+            "node": "Format Reported Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Reported Error": {
+      "main": [
+        [
+          {
+            "node": "Email Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Crashed": {
+      "main": [
+        [
+          {
+            "node": "Format Crash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Crash": {
+      "main": [
+        [
+          {
+            "node": "Email Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP generic error notifier: emails the manager a clear Hebrew alert for errors reported by other workflows (sub-workflow call) and for workflow crashes (Error Trigger)."
+  },
+  "tags": [],
+  "active": false
+}

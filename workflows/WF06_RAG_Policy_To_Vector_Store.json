@@ -1,0 +1,676 @@
+{
+  "name": "FINAL_PROJECT_RAG_WF6_Policy_To_Vector_Store",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "eece3537-1a7a-40eb-9424-f2719c377566",
+      "name": "Start Indexing",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_policy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "cad99b55-9531-4b9c-a84d-1d22772692d6",
+      "name": "Delete Old Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        432,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_policy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"vectors\": { \"size\": 1536, \"distance\": \"Cosine\" } }",
+        "options": {}
+      },
+      "id": "223a84ef-1efa-4c14-a254-552defee79c1",
+      "name": "Create Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        624,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "q1",
+              "name": "step",
+              "value": "Recreate Qdrant collection erp_policy",
+              "type": "string"
+            },
+            {
+              "id": "q3",
+              "name": "impact",
+              "value": "The erp_policy collection may be missing or empty until the workflow is re-run.",
+              "type": "string"
+            },
+            {
+              "id": "q2",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "486c91e4-1408-464b-b3bd-426b9d40a820",
+      "name": "Qdrant Setup Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        784,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "={{ $json.step }}",
+            "errorMessage": "=Policy indexing (RAG) failed. {{ $json.impact }}",
+            "recordId": "erp_policy",
+            "recordUrl": "https://drive.google.com/file/d/11HKFQmUDjVQ2bkZLlGEyz_vtmQdl1L6h/view",
+            "details": "=Technical error: {{ $json.technical }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ac7b9db7-96e5-4897-a1a8-3fbb51a8820f",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1664,
+        448
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "11HKFQmUDjVQ2bkZLlGEyz_vtmQdl1L6h"
+        },
+        "options": {}
+      },
+      "id": "62a40fbf-7b1f-4622-be34-c0390c18f328",
+      "name": "Download Policy Doc",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        176,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "JIx6jcgaORlzfQGz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "step",
+              "value": "Download policy doc from Google Drive",
+              "type": "string"
+            },
+            {
+              "id": "d3",
+              "name": "impact",
+              "value": "The existing erp_policy index was NOT changed.",
+              "type": "string"
+            },
+            {
+              "id": "d2",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "98a009d1-dbb2-4164-95df-5fe6f1f361c7",
+      "name": "Download Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "erp_policy"
+        },
+        "options": {}
+      },
+      "id": "cafca6d2-74d0-4622-b688-46bdb148467a",
+      "name": "Insert into Qdrant",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1104,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "6de6cc5c-f0e4-4087-9991-df0f52609852",
+      "name": "OpenAI Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        560
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mIcuGv0DSwdKmg34",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "loader": "textLoader",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "policy"
+              },
+              {
+                "name": "fileName",
+                "value": "electroplus_policy.md"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d2c8396d-72c5-47b0-8d87-322a2182b1ef",
+      "name": "Policy Text Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 600,
+        "chunkOverlap": 100,
+        "options": {
+          "splitCode": "markdown"
+        }
+      },
+      "id": "57131527-4a8d-4942-9df1-7e415c2b2244",
+      "name": "Split by Sections",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "step",
+              "value": "Embed and insert chunks into Qdrant",
+              "type": "string"
+            },
+            {
+              "id": "i3",
+              "name": "impact",
+              "value": "The erp_policy collection may be empty until the workflow is re-run.",
+              "type": "string"
+            },
+            {
+              "id": "i2",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d41cd430-64a1-46c6-97f3-331db1ebbd0e",
+      "name": "Embedding Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_policy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {}
+      },
+      "id": "32455e6b-b60f-43de-9c66-56874906a4df",
+      "name": "Verify Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1376,
+        16
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "collection",
+              "value": "erp_policy",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "chunksIndexed",
+              "value": "={{ $json.result.points_count }}",
+              "type": "number"
+            },
+            {
+              "id": "c3",
+              "name": "status",
+              "value": "={{ $json.result.status }}",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "indexedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b224186a-11f9-426f-81b1-13fb21ce31eb",
+      "name": "Indexing Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF6 - Policy text -> Qdrant (RAG)\nManual run. Re-run whenever the policy changes.\n\n1. Downloads **FinalProjectDocs/electroplus_policy.md** from Drive **first** (source copy: docs/policy.md in the repo). If that fails, the existing index is left untouched.\n2. Deletes and recreates the Qdrant collection **erp_policy** (1536-dim, Cosine), so re-runs never duplicate vectors.\n3. Splits by markdown sections (600 chars, overlap 100), embeds with text-embedding-3-small, inserts.\n4. Verifies the point count.\n\n**Failure** (Drive / Qdrant / embedding, after retries): email to manager.",
+        "height": 260,
+        "width": 620,
+        "color": 4
+      },
+      "id": "7b6c3b95-468a-46f5-8ad2-bc87670401f2",
+      "name": "Sticky Note f57db7bc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Hand the downloaded policy file (binary) to the insert step, after the collection was recreated.\nreturn $('Download Policy Doc').all();"
+      },
+      "id": "7a6ef637-95ab-49d9-a200-e3ce9db2213b",
+      "name": "Pass Policy File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        64
+      ]
+    }
+  ],
+  "connections": {
+    "Delete Old Collection": {
+      "main": [
+        [
+          {
+            "node": "Create Collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Collection": {
+      "main": [
+        [
+          {
+            "node": "Pass Policy File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Qdrant Setup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Setup Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Policy Doc": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Collection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert into Qdrant": {
+      "main": [
+        [
+          {
+            "node": "Verify Collection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Embedding Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy Text Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split by Sections": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Policy Text Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Collection": {
+      "main": [
+        [
+          {
+            "node": "Indexing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Indexing": {
+      "main": [
+        [
+          {
+            "node": "Download Policy Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Policy File": {
+      "main": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP WF6 (manual): recreates Qdrant collection erp_policy, downloads the policy doc from Drive, chunks + embeds (text-embedding-3-small) and inserts it for the customer-service RAG bot. Failures email the manager."
+  },
+  "tags": [],
+  "active": false
+}

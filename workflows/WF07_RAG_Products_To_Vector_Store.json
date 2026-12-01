@@ -1,0 +1,685 @@
+{
+  "name": "FINAL_PROJECT_RAG_WF7_Products_To_Vector_Store",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cdee2eaa-002b-407e-9e55-3c6aace0c383",
+      "name": "Start Indexing",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appqhE9Akky4A8xpb",
+          "cachedResultName": "ERP mgmt project"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tbljBLzg5drIx3rqg",
+          "cachedResultName": "Products"
+        },
+        "filterByFormula": "{Name} != ''",
+        "options": {
+          "fields": [
+            "Name",
+            "Category",
+            "Price",
+            "Description",
+            "InStock"
+          ]
+        }
+      },
+      "id": "b700d3cc-1b68-4c4e-8dc9-0d87e2d34ef7",
+      "name": "Get All Products",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "crMFZNZuoGYkU4ol",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "step",
+              "value": "Read Products from Airtable",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "impact",
+              "value": "The existing erp_products index was NOT changed.",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "01d5ea44-7d51-42e8-b580-6a2fbdff6760",
+      "name": "Airtable Read Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "k4V1DVp2z7NisXXS",
+          "cachedResultName": "FINAL_PROJECT_ERRORS_Notify_Manager"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $workflow.name }}",
+            "step": "={{ $json.step }}",
+            "errorMessage": "=Products indexing (RAG) failed. {{ $json.impact }}",
+            "recordId": "erp_products",
+            "recordUrl": "https://airtable.com/appqhE9Akky4A8xpb/tbljBLzg5drIx3rqg",
+            "details": "=Technical error: {{ $json.technical }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordId",
+              "displayName": "recordId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "recordUrl",
+              "displayName": "recordUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "38f1f784-6bfe-4651-b05a-a9d37e40bc78",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1664,
+        400
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_products",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "bdaf2e8f-b835-4180-b931-0971b67c41a6",
+      "name": "Delete Old Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        208
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_products",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"vectors\": { \"size\": 1536, \"distance\": \"Cosine\" } }",
+        "options": {}
+      },
+      "id": "885167e6-ee28-44ad-a15a-f229d95ef24c",
+      "name": "Create Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        208
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "q1",
+              "name": "step",
+              "value": "Recreate Qdrant collection erp_products",
+              "type": "string"
+            },
+            {
+              "id": "q2",
+              "name": "impact",
+              "value": "The erp_products collection may be missing or empty until the workflow is re-run.",
+              "type": "string"
+            },
+            {
+              "id": "q3",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "76333d59-08f6-47ee-bafb-d8cf81da4120",
+      "name": "Qdrant Setup Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One RAG document per product (Hebrew), built from the Airtable rows fetched earlier.\nconst fmt = (n) => '\\u20AA' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n\nreturn $('Get All Products').all()\n  .map((p) => ({ id: p.json.id, f: p.json.fields || p.json }))\n  .filter(({ f }) => f.Name)\n  .map(({ id, f }) => {\n    const inStock = f.InStock === true;\n    const text = [\n      `מוצר: ${f.Name}`,\n      `קטגוריה: ${f.Category || 'כללי'}`,\n      `מחיר: ${fmt(f.Price)} (כולל מע\"מ)`,\n      `זמינות: ${inStock ? 'במלאי' : 'אזל מהמלאי'}`,\n      `תיאור: ${f.Description || ''}`,\n    ].join('\\n');\n    return { json: { text, name: f.Name, category: f.Category || '', price: Number(f.Price || 0), inStock, airtableId: id } };\n  });"
+      },
+      "id": "f53f3295-0b66-4839-86dd-3e23f6f21edc",
+      "name": "Build Product Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "erp_products"
+        },
+        "options": {}
+      },
+      "id": "4d0196eb-dfa9-4850-ab55-e214bb719a61",
+      "name": "Insert into Qdrant",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c66de517-6c11-45bb-bf62-0b9ad07de64a",
+      "name": "OpenAI Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1008,
+        544
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mIcuGv0DSwdKmg34",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "products"
+              },
+              {
+                "name": "name",
+                "value": "={{ $json.name }}"
+              },
+              {
+                "name": "category",
+                "value": "={{ $json.category }}"
+              },
+              {
+                "name": "price",
+                "value": "={{ $json.price }}"
+              },
+              {
+                "name": "inStock",
+                "value": "={{ $json.inStock }}"
+              },
+              {
+                "name": "airtableId",
+                "value": "={{ $json.airtableId }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "2d44e87a-97af-4a61-8940-a164f54073d6",
+      "name": "Product Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1296,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "step",
+              "value": "Embed and insert products into Qdrant",
+              "type": "string"
+            },
+            {
+              "id": "i2",
+              "name": "impact",
+              "value": "The erp_products collection may be empty until the workflow is re-run.",
+              "type": "string"
+            },
+            {
+              "id": "i3",
+              "name": "technical",
+              "value": "={{ $json.error?.message || $json.error || \"unknown\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a5193ca1-a5a9-47f5-be12-4916f8bdc35e",
+      "name": "Embedding Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://c19be776-364f-4cea-a8a8-1a03d31cadd3.us-east-1-1.aws.cloud.qdrant.io/collections/erp_products",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {}
+      },
+      "id": "21331a3a-7bc0-4ca4-b541-2324d0323407",
+      "name": "Verify Collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1376,
+        -64
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "qdrantApi": {
+          "id": "4ii12iD1WRYMrvwu",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "collection",
+              "value": "erp_products",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "productsInAirtable",
+              "value": "={{ $(\"Build Product Documents\").all().length }}",
+              "type": "number"
+            },
+            {
+              "id": "c3",
+              "name": "pointsIndexed",
+              "value": "={{ $json.result.points_count }}",
+              "type": "number"
+            },
+            {
+              "id": "c4",
+              "name": "status",
+              "value": "={{ $json.result.status }}",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "indexedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a51a4db6-c110-4fea-9645-e9e3703d45ef",
+      "name": "Indexing Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF7 - Products -> Qdrant (RAG)\nManual run. Re-run whenever products, prices or stock change.\n\n1. Reads all Products from Airtable **first** (if that fails, the existing index is left untouched).\n2. Deletes and recreates the Qdrant collection **erp_products** (1536-dim, Cosine), so re-runs never duplicate vectors.\n3. Builds one Hebrew document per product (name, category, price in ILS, in stock / out of stock, description) + metadata.\n4. Embeds with text-embedding-3-small, inserts, verifies the point count.\n\n**Failure** (Airtable / Qdrant / embedding, after retries): email to manager.",
+        "height": 280,
+        "width": 660,
+        "color": 4
+      },
+      "id": "e61ea309-5a86-48bc-b66d-986f4aee3579",
+      "name": "Sticky Note c814a7c5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Start Indexing": {
+      "main": [
+        [
+          {
+            "node": "Get All Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Products": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Collection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Airtable Read Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable Read Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Old Collection": {
+      "main": [
+        [
+          {
+            "node": "Create Collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Collection": {
+      "main": [
+        [
+          {
+            "node": "Build Product Documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Qdrant Setup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Setup Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Product Documents": {
+      "main": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert into Qdrant": {
+      "main": [
+        [
+          {
+            "node": "Verify Collection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Embedding Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into Qdrant",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding Failed": {
+      "main": [
+        [
+          {
+            "node": "Report Error to Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Collection": {
+      "main": [
+        [
+          {
+            "node": "Indexing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "description": "ERP WF7 (manual): reads all Airtable Products, recreates Qdrant collection erp_products, embeds one Hebrew doc per product (price, stock, description) for the customer-service RAG bot. Failures email the manager."
+  },
+  "tags": [],
+  "active": false
+}
