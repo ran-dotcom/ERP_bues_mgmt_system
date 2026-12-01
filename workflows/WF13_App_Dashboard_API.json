@@ -2,14 +2,6 @@
   "name": "FINAL_PROJECT_APP_WF13_Dashboard_API",
   "nodes": [
     {
-      "id": "ac301dce-bb92-4aa3-a9a9-411241a5f285",
-      "name": "App Request",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2.1,
-      "position": [
-        0,
-        400
-      ],
       "parameters": {
         "httpMethod": "POST",
         "path": "erp-app",
@@ -19,6 +11,14 @@
           "allowedOrigins": "*"
         }
       },
+      "id": "ac301dce-bb92-4aa3-a9a9-411241a5f285",
+      "name": "App Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        400
+      ],
       "webhookId": "cb1e54ea-d42a-40fe-b7d4-eba41189bdb7",
       "credentials": {
         "httpHeaderAuth": {
@@ -28,33 +28,23 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "// Validates the app request and applies the API rules:\n// - only the 4 project tables, no delete\n// - per-table writable fields (system fields set by WF1/WF2/WF3/WF4/WF8 are protected)\n// - invoice edits are allowed; the update path recalculates VAT/Total and reissues the document (see Prepare Invoice Update)\nconst BASE = 'appqhE9Akky4A8xpb';\nconst TABLES = {\n  Invoices: { id: 'tbl6iV59fqsXYIjDW', canCreate: true, canUpdate: true, writable: ['CustomerId', 'Amount', 'InvoiceDate', 'DocType'],\n    createNote: 'WF1 will assign the running number, VAT and Status within about a minute, then WF8 issues the document.' },\n  Leads: { id: 'tbl2Y8qcfM6oyGjIb', canCreate: true, canUpdate: true, writable: ['Name', 'Email', 'Company', 'Status'],\n    createNote: 'WF2 will validate and dedup the lead within about a minute (Status New / Duplicate / Error).' },\n  Products: { id: 'tbljBLzg5drIx3rqg', canCreate: true, canUpdate: true, writable: ['Name', 'Category', 'Price', 'Description', 'InStock'],\n    createNote: 'Re-run WF7 to refresh the customer-bot product index.' },\n  Tasks: { id: 'tblwo3SIpKnlJmEvv', canCreate: true, canUpdate: true, writable: ['Title', 'Status', 'DueDate', 'Notes', 'Source'], createNote: '' },\n};\nconst ACTIONS = ['schema', 'list', 'create', 'update', 'chat'];\nconst body = ($json.body && typeof $json.body === 'object') ? $json.body : {};\nconst action = String(body.action || '').trim().toLowerCase();\nconst fail = (msg) => [{ json: { action: 'invalid', requestedAction: action, ok: false, error: msg } }];\n\nif (!ACTIONS.includes(action)) return fail('Unknown action. Use one of: ' + ACTIONS.join(', '));\nif (action === 'schema') return [{ json: { action, base: BASE, tables: TABLES } }];\n\nif (action === 'chat') {\n  const message = String(body.message || '').trim();\n  if (!message) return fail('message is required');\n  if (message.length > 2000) return fail('message is too long (max 2000 characters)');\n  const sessionId = String(body.sessionId || 'default').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'default';\n  return [{ json: { action, message, sessionId } }];\n}\n\nconst tableName = Object.keys(TABLES).find((n) => n === body.table || TABLES[n].id === body.table);\nif (!tableName) return fail('Unknown table. Use one of: ' + Object.keys(TABLES).join(', '));\nconst t = TABLES[tableName];\nconst out = { action, base: BASE, table: tableName, tableId: t.id };\n\nif (action === 'list') {\n  const pageSize = Math.min(Math.max(parseInt(body.pageSize, 10) || 100, 1), 100);\n  const offset = String(body.offset || '').replace(/[^A-Za-z0-9\\/_-]/g, '');\n  return [{ json: Object.assign(out, { pageSize, offset }) }];\n}\n\nlet id = '';\nif (action === 'update') {\n  if (!t.canUpdate) return fail('Updating ' + tableName + ' is not allowed');\n  id = String(body.id || '');\n  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) return fail('A valid record id (rec...) is required for update');\n}\n\nconst input = (body.fields && typeof body.fields === 'object' && !Array.isArray(body.fields)) ? body.fields : null;\nif (!input) return fail('fields must be an object, e.g. { \"Title\": \"...\" }');\nconst fields = {};\nconst ignoredFields = [];\nfor (const [k, v] of Object.entries(input)) {\n  if (t.writable.includes(k)) fields[k] = v; else ignoredFields.push(k);\n}\n\nif (action === 'create') {\n  for (const k of Object.keys(fields)) if (fields[k] === null || fields[k] === '') delete fields[k];\n  // New leads must start with an empty Status so WF2 picks them up\n  if (tableName === 'Leads' && 'Status' in fields) { delete fields.Status; ignoredFields.push('Status'); }\n  if (tableName === 'Tasks') {\n    if (!fields.Status) fields.Status = 'Open';\n    if (!fields.Source) fields.Source = 'ERP dashboard';\n  }\n}\nif (Object.keys(fields).length === 0) return fail('No writable fields were sent. Writable fields for ' + tableName + ': ' + t.writable.join(', '));\n\nreturn [{ json: Object.assign(out, { id, fields, ignoredFields, note: action === 'create' ? t.createNote : '' }) }];"
+      },
       "id": "3eb105bd-7f84-47ac-8edd-0edc9c40edc7",
       "name": "Validate Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        224,
         400
-      ],
-      "parameters": {
-        "jsCode": "// Validates the app request and applies the API rules:\n// - only the 4 project tables, no delete\n// - per-table writable fields (system fields set by WF1/WF2/WF3/WF4/WF8 are protected)\n// - invoice edits are allowed; the update path recalculates VAT/Total and reissues the document (see Prepare Invoice Update)\nconst BASE = 'appqhE9Akky4A8xpb';\nconst TABLES = {\n  Invoices: { id: 'tbl6iV59fqsXYIjDW', canCreate: true, canUpdate: true, writable: ['CustomerId', 'Amount', 'InvoiceDate', 'DocType'],\n    createNote: 'WF1 will assign the running number, VAT and Status within about a minute, then WF8 issues the document.' },\n  Leads: { id: 'tbl2Y8qcfM6oyGjIb', canCreate: true, canUpdate: true, writable: ['Name', 'Email', 'Company', 'Status'],\n    createNote: 'WF2 will validate and dedup the lead within about a minute (Status New / Duplicate / Error).' },\n  Products: { id: 'tbljBLzg5drIx3rqg', canCreate: true, canUpdate: true, writable: ['Name', 'Category', 'Price', 'Description', 'InStock'],\n    createNote: 'Re-run WF7 to refresh the customer-bot product index.' },\n  Tasks: { id: 'tblwo3SIpKnlJmEvv', canCreate: true, canUpdate: true, writable: ['Title', 'Status', 'DueDate', 'Notes', 'Source'], createNote: '' },\n};\nconst ACTIONS = ['schema', 'list', 'create', 'update', 'chat'];\nconst body = ($json.body && typeof $json.body === 'object') ? $json.body : {};\nconst action = String(body.action || '').trim().toLowerCase();\nconst fail = (msg) => [{ json: { action: 'invalid', requestedAction: action, ok: false, error: msg } }];\n\nif (!ACTIONS.includes(action)) return fail('Unknown action. Use one of: ' + ACTIONS.join(', '));\nif (action === 'schema') return [{ json: { action, base: BASE, tables: TABLES } }];\n\nif (action === 'chat') {\n  const message = String(body.message || '').trim();\n  if (!message) return fail('message is required');\n  if (message.length > 2000) return fail('message is too long (max 2000 characters)');\n  const sessionId = String(body.sessionId || 'default').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'default';\n  return [{ json: { action, message, sessionId } }];\n}\n\nconst tableName = Object.keys(TABLES).find((n) => n === body.table || TABLES[n].id === body.table);\nif (!tableName) return fail('Unknown table. Use one of: ' + Object.keys(TABLES).join(', '));\nconst t = TABLES[tableName];\nconst out = { action, base: BASE, table: tableName, tableId: t.id };\n\nif (action === 'list') {\n  const pageSize = Math.min(Math.max(parseInt(body.pageSize, 10) || 100, 1), 100);\n  const offset = String(body.offset || '').replace(/[^A-Za-z0-9\\/_-]/g, '');\n  return [{ json: Object.assign(out, { pageSize, offset }) }];\n}\n\nlet id = '';\nif (action === 'update') {\n  if (!t.canUpdate) return fail('Updating ' + tableName + ' is not allowed');\n  id = String(body.id || '');\n  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) return fail('A valid record id (rec...) is required for update');\n}\n\nconst input = (body.fields && typeof body.fields === 'object' && !Array.isArray(body.fields)) ? body.fields : null;\nif (!input) return fail('fields must be an object, e.g. { \"Title\": \"...\" }');\nconst fields = {};\nconst ignoredFields = [];\nfor (const [k, v] of Object.entries(input)) {\n  if (t.writable.includes(k)) fields[k] = v; else ignoredFields.push(k);\n}\n\nif (action === 'create') {\n  for (const k of Object.keys(fields)) if (fields[k] === null || fields[k] === '') delete fields[k];\n  // New leads must start with an empty Status so WF2 picks them up\n  if (tableName === 'Leads' && 'Status' in fields) { delete fields.Status; ignoredFields.push('Status'); }\n  if (tableName === 'Tasks') {\n    if (!fields.Status) fields.Status = 'Open';\n    if (!fields.Source) fields.Source = 'ERP dashboard';\n  }\n}\nif (Object.keys(fields).length === 0) return fail('No writable fields were sent. Writable fields for ' + tableName + ': ' + t.writable.join(', '));\n\nreturn [{ json: Object.assign(out, { id, fields, ignoredFields, note: action === 'create' ? t.createNote : '' }) }];"
-      }
+      ]
     },
     {
-      "id": "db1c2e32-799e-4edd-9395-18903773124e",
-      "name": "Route Action",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        440,
-        400
-      ],
       "parameters": {
         "rules": {
           "values": [
             {
-              "renameOutput": true,
-              "outputKey": "schema",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
@@ -74,11 +64,11 @@
                   }
                 ],
                 "combinator": "and"
-              }
+              },
+              "renameOutput": true,
+              "outputKey": "schema"
             },
             {
-              "renameOutput": true,
-              "outputKey": "list",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
@@ -98,11 +88,11 @@
                   }
                 ],
                 "combinator": "and"
-              }
+              },
+              "renameOutput": true,
+              "outputKey": "list"
             },
             {
-              "renameOutput": true,
-              "outputKey": "create",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
@@ -122,11 +112,11 @@
                   }
                 ],
                 "combinator": "and"
-              }
+              },
+              "renameOutput": true,
+              "outputKey": "create"
             },
             {
-              "renameOutput": true,
-              "outputKey": "update",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
@@ -146,11 +136,11 @@
                   }
                 ],
                 "combinator": "and"
-              }
+              },
+              "renameOutput": true,
+              "outputKey": "update"
             },
             {
-              "renameOutput": true,
-              "outputKey": "chat",
               "conditions": {
                 "options": {
                   "caseSensitive": true,
@@ -170,7 +160,9 @@
                   }
                 ],
                 "combinator": "and"
-              }
+              },
+              "renameOutput": true,
+              "outputKey": "chat"
             }
           ]
         },
@@ -178,19 +170,18 @@
           "fallbackOutput": "extra",
           "renameFallbackOutput": "invalid"
         }
-      }
+      },
+      "id": "db1c2e32-799e-4edd-9395-18903773124e",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        448,
+        400
+      ]
     },
     {
-      "id": "7dab9426-1a38-4be6-98a9-56dac3c1d47e",
-      "name": "Get Base Schema",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        700,
-        0
-      ],
       "parameters": {
-        "method": "GET",
         "url": "=https://api.airtable.com/v0/meta/bases/{{ $json.base }}/tables",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
@@ -198,10 +189,18 @@
           "timeout": 20000
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "7dab9426-1a38-4be6-98a9-56dac3c1d47e",
+      "name": "Get Base Schema",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -210,16 +209,7 @@
       }
     },
     {
-      "id": "11164966-5da0-4def-9128-5328e28ab247",
-      "name": "List Records",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        700,
-        200
-      ],
       "parameters": {
-        "method": "GET",
         "url": "=https://api.airtable.com/v0/{{ $json.base }}/{{ $json.tableId }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
@@ -230,10 +220,18 @@
           "timeout": 20000
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "11164966-5da0-4def-9128-5328e28ab247",
+      "name": "List Records",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        208
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -242,27 +240,26 @@
       }
     },
     {
-      "id": "0d6b9f1a-a940-42e8-899e-f29f3e7e9e53",
-      "name": "Create Record",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        700,
-        400
-      ],
       "parameters": {
         "method": "POST",
         "url": "=https://api.airtable.com/v0/{{ $json.base }}/{{ $json.tableId }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ fields: $json.fields, typecast: true }) }}",
         "options": {
           "timeout": 20000
         }
       },
+      "id": "0d6b9f1a-a940-42e8-899e-f29f3e7e9e53",
+      "name": "Create Record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        400
+      ],
       "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
@@ -272,31 +269,30 @@
       }
     },
     {
-      "id": "08da76f5-a975-45ff-b95e-ab88887c7069",
-      "name": "Update Record",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1760,
-        600
-      ],
       "parameters": {
         "method": "PATCH",
         "url": "=https://api.airtable.com/v0/{{ $json.base }}/{{ $json.tableId }}/{{ $json.id }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ fields: $json.fields, typecast: true }) }}",
         "options": {
           "timeout": 20000
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "08da76f5-a975-45ff-b95e-ab88887c7069",
+      "name": "Update Record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1904,
+        512
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -305,117 +301,124 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "// Only the 4 project tables, with per-field writable flags for the app\nconst cfg = $('Validate Request').first().json.tables;\nconst tables = ($json.tables || []).filter((t) => cfg[t.name]).map((t) => ({\n  id: t.id, name: t.name, primaryFieldId: t.primaryFieldId,\n  canCreate: cfg[t.name].canCreate, canUpdate: cfg[t.name].canUpdate, canDelete: false,\n  fields: t.fields.map((f) => ({ id: f.id, name: f.name, type: f.type, options: f.options || {}, writable: cfg[t.name].writable.includes(f.name) })),\n}));\nreturn [{ json: { ok: true, action: 'schema', tables } }];"
+      },
       "id": "813f78a8-fd71-48b5-81a5-d4acefa90210",
       "name": "Shape Schema",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        920,
-        -20
-      ],
-      "parameters": {
-        "jsCode": "// Only the 4 project tables, with per-field writable flags for the app\nconst cfg = $('Validate Request').first().json.tables;\nconst tables = ($json.tables || []).filter((t) => cfg[t.name]).map((t) => ({\n  id: t.id, name: t.name, primaryFieldId: t.primaryFieldId,\n  canCreate: cfg[t.name].canCreate, canUpdate: cfg[t.name].canUpdate, canDelete: false,\n  fields: t.fields.map((f) => ({ id: f.id, name: f.name, type: f.type, options: f.options || {}, writable: cfg[t.name].writable.includes(f.name) })),\n}));\nreturn [{ json: { ok: true, action: 'schema', tables } }];"
-      }
+        928,
+        -16
+      ]
     },
     {
-      "id": "89ee1e21-7e76-4a9e-a0e4-ce48aaba4347",
-      "name": "Respond Schema",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        1140,
-        -20
-      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json) }}",
         "options": {
           "responseCode": 200
         }
-      }
-    },
-    {
-      "id": "d380bbde-12f3-4c11-9322-70daa9bcb791",
-      "name": "Respond List",
+      },
+      "id": "89ee1e21-7e76-4a9e-a0e4-ce48aaba4347",
+      "name": "Respond Schema",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        920,
-        180
-      ],
+        1152,
+        -16
+      ]
+    },
+    {
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true, action: 'list', table: $('Validate Request').first().json.table, records: $json.records || [], offset: $json.offset || null }) }}",
         "options": {
           "responseCode": 200
         }
-      }
-    },
-    {
-      "id": "bd49b40e-d3a2-44f3-bea7-f5bdf7904777",
-      "name": "Respond Created",
+      },
+      "id": "d380bbde-12f3-4c11-9322-70daa9bcb791",
+      "name": "Respond List",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        920,
-        380
-      ],
+        928,
+        192
+      ]
+    },
+    {
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true, action: 'create', table: $('Validate Request').first().json.table, record: $json, ignoredFields: $('Validate Request').first().json.ignoredFields, note: $('Validate Request').first().json.note }) }}",
         "options": {
           "responseCode": 201
         }
-      }
-    },
-    {
-      "id": "0d15a1ce-8884-40bb-b0ab-a383488d6859",
-      "name": "Respond Updated",
+      },
+      "id": "bd49b40e-d3a2-44f3-bea7-f5bdf7904777",
+      "name": "Respond Created",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1980,
-        580
-      ],
+        928,
+        384
+      ]
+    },
+    {
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true, action: 'update', table: $('Validate Request').first().json.table, record: $json, ignoredFields: $('Validate Request').first().json.ignoredFields, reissued: $('Validate Request').first().json.table === 'Invoices' ? ($('Prepare Invoice Update').isExecuted ? $('Prepare Invoice Update').first().json.reissued : false) : false }) }}",
         "options": {
           "responseCode": 200
         }
-      }
-    },
-    {
-      "id": "5dc11b4d-d3b0-4f3d-a5e0-8ffc8e02ba3a",
-      "name": "Respond Bad Request",
+      },
+      "id": "0d15a1ce-8884-40bb-b0ab-a383488d6859",
+      "name": "Respond Updated",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        700,
-        1400
-      ],
+        2208,
+        496
+      ]
+    },
+    {
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: false, action: $json.requestedAction, error: $json.error }) }}",
         "options": {
           "responseCode": 400
         }
-      }
+      },
+      "id": "5dc11b4d-d3b0-4f3d-a5e0-8ffc8e02ba3a",
+      "name": "Respond Bad Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        1184
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "// One handler for all 4 Airtable calls. Client errors (bad field / value, unknown record) -> 400, no email.\n// Server / auth / rate-limit / network errors -> 502 + email to the manager.\nconst req = $('Validate Request').first().json;\nconst e = $json.error || {};\nconst raw = typeof e === 'string' ? e : String(e.message || '');\nconst desc = typeof e === 'object' ? String(e.description || '') : '';\nconst m = raw.match(/^(\\d{3})/);\nconst code = Number(e.httpCode || (m ? m[1] : 0)) || 0;\nconst clientError = code >= 400 && code < 500 && ![401, 403, 429].includes(code);\nconst detail = (desc || raw || 'unknown error').slice(0, 500);\nreturn [{ json: {\n  ok: false,\n  action: req.action,\n  table: req.table || '',\n  httpStatus: clientError ? 400 : 502,\n  error: clientError ? 'Airtable rejected the request: ' + detail : 'The database is temporarily unavailable. The manager was notified. Please try again later.',\n  notify: !clientError,\n  step: 'Airtable ' + req.action + (req.table ? ' (' + req.table + ')' : ''),\n  errorMessage: 'פעולה של אפליקציית הדשבורד מול Airtable נכשלה',\n  recordId: req.id || req.tableId || '',\n  details: 'HTTP ' + (code || 'n/a') + ' | ' + detail + ' | fields: ' + JSON.stringify(req.fields || {}).slice(0, 300),\n} }];"
+      },
       "id": "8ae47994-f845-4242-aad2-f5d12096a86c",
       "name": "Airtable Request Failed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1140,
-        420
-      ],
-      "parameters": {
-        "jsCode": "// One handler for all 4 Airtable calls. Client errors (bad field / value, unknown record) -> 400, no email.\n// Server / auth / rate-limit / network errors -> 502 + email to the manager.\nconst req = $('Validate Request').first().json;\nconst e = $json.error || {};\nconst raw = typeof e === 'string' ? e : String(e.message || '');\nconst desc = typeof e === 'object' ? String(e.description || '') : '';\nconst m = raw.match(/^(\\d{3})/);\nconst code = Number(e.httpCode || (m ? m[1] : 0)) || 0;\nconst clientError = code >= 400 && code < 500 && ![401, 403, 429].includes(code);\nconst detail = (desc || raw || 'unknown error').slice(0, 500);\nreturn [{ json: {\n  ok: false,\n  action: req.action,\n  table: req.table || '',\n  httpStatus: clientError ? 400 : 502,\n  error: clientError ? 'Airtable rejected the request: ' + detail : 'The database is temporarily unavailable. The manager was notified. Please try again later.',\n  notify: !clientError,\n  step: 'Airtable ' + req.action + (req.table ? ' (' + req.table + ')' : ''),\n  errorMessage: 'פעולה של אפליקציית הדשבורד מול Airtable נכשלה',\n  recordId: req.id || req.tableId || '',\n  details: 'HTTP ' + (code || 'n/a') + ' | ' + detail + ' | fields: ' + JSON.stringify(req.fields || {}).slice(0, 300),\n} }];"
-      }
+        1152,
+        432
+      ]
     },
     {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, action: $json.action, table: $json.table, error: $json.error }) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
+      },
       "id": "aca95a23-6dc4-42ea-8b54-ee826e545cfe",
       "name": "Respond Error",
       "type": "n8n-nodes-base.respondToWebhook",
@@ -423,24 +426,9 @@
       "position": [
         1360,
         320
-      ],
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ ok: false, action: $json.action, table: $json.table, error: $json.error }) }}",
-        "options": {
-          "responseCode": "={{ $json.httpStatus }}"
-        }
-      }
+      ]
     },
     {
-      "id": "a1ade103-550b-4030-8fa0-2d30c6e0a339",
-      "name": "Notify Manager?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1360,
-        520
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -464,17 +452,17 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "a1ade103-550b-4030-8fa0-2d30c6e0a339",
+      "name": "Notify Manager?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        528
+      ]
     },
     {
-      "id": "9fa46d0f-7917-455d-9612-51624083c79f",
-      "name": "Report Error to Manager",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        1600,
-        700
-      ],
       "parameters": {
         "workflowId": {
           "__rl": true,
@@ -557,17 +545,17 @@
           "waitForSubWorkflow": true
         }
       },
+      "id": "9fa46d0f-7917-455d-9612-51624083c79f",
+      "name": "Report Error to Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1568,
+        608
+      ],
       "onError": "continueRegularOutput"
     },
     {
-      "id": "56bd3598-dd0c-4134-8a96-94f4f5ad2b03",
-      "name": "Load Invoices",
-      "type": "n8n-nodes-base.airtable",
-      "typeVersion": 2.2,
-      "position": [
-        700,
-        900
-      ],
       "parameters": {
         "operation": "search",
         "base": {
@@ -582,11 +570,19 @@
         },
         "options": {}
       },
-      "onError": "continueRegularOutput",
+      "id": "56bd3598-dd0c-4134-8a96-94f4f5ad2b03",
+      "name": "Load Invoices",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        704,
+        912
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "alwaysOutputData": true,
       "executeOnce": true,
+      "onError": "continueRegularOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -595,14 +591,6 @@
       }
     },
     {
-      "id": "77225a70-3ff6-4831-8c29-1d8a7564c873",
-      "name": "Load Leads",
-      "type": "n8n-nodes-base.airtable",
-      "typeVersion": 2.2,
-      "position": [
-        920,
-        900
-      ],
       "parameters": {
         "operation": "search",
         "base": {
@@ -617,11 +605,19 @@
         },
         "options": {}
       },
-      "onError": "continueRegularOutput",
+      "id": "77225a70-3ff6-4831-8c29-1d8a7564c873",
+      "name": "Load Leads",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        928,
+        912
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "alwaysOutputData": true,
       "executeOnce": true,
+      "onError": "continueRegularOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -630,14 +626,6 @@
       }
     },
     {
-      "id": "c93cd255-ef69-4e40-a6d7-78dceed4574a",
-      "name": "Load Products",
-      "type": "n8n-nodes-base.airtable",
-      "typeVersion": 2.2,
-      "position": [
-        1140,
-        900
-      ],
       "parameters": {
         "operation": "search",
         "base": {
@@ -652,11 +640,19 @@
         },
         "options": {}
       },
-      "onError": "continueRegularOutput",
+      "id": "c93cd255-ef69-4e40-a6d7-78dceed4574a",
+      "name": "Load Products",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        912
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "alwaysOutputData": true,
       "executeOnce": true,
+      "onError": "continueRegularOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -665,14 +661,6 @@
       }
     },
     {
-      "id": "ac184600-3653-403b-b8c2-baa62229437f",
-      "name": "Load Tasks",
-      "type": "n8n-nodes-base.airtable",
-      "typeVersion": 2.2,
-      "position": [
-        1360,
-        900
-      ],
       "parameters": {
         "operation": "search",
         "base": {
@@ -687,11 +675,19 @@
         },
         "options": {}
       },
-      "onError": "continueRegularOutput",
+      "id": "ac184600-3653-403b-b8c2-baa62229437f",
+      "name": "Load Tasks",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        912
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "alwaysOutputData": true,
       "executeOnce": true,
+      "onError": "continueRegularOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -700,27 +696,19 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "const tz = 'Asia/Jerusalem';\nconst now = $now.setZone(tz);\nconst today = now.toFormat('yyyy-MM-dd');\nconst thisMonth = now.toFormat('yyyy-MM');\nconst lastMonth = now.minus({ months: 1 }).toFormat('yyyy-MM');\nconst thisYear = now.toFormat('yyyy');\nconst warnings = [];\nconst r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;\nconst inc = (obj, k) => { obj[k] = (obj[k] || 0) + 1; };\n\nfunction load(nodeName, label) {\n  let items = [];\n  try { items = $(nodeName).all(); } catch (e) { warnings.push(label + ': not loaded'); return []; }\n  if (items.some((i) => i.json && i.json.error)) warnings.push(label + ': failed to load from Airtable, numbers may be incomplete');\n  return items\n    .map((i) => i.json)\n    .filter((j) => j && j.id && !j.error)\n    .map((j) => Object.assign({ _id: j.id, _created: j.createdTime || '' }, j.fields || j));\n}\n\nfunction sumOf(list) {\n  return {\n    count: list.length,\n    amountBeforeVat: r2(list.reduce((s, i) => s + i.amount, 0)),\n    vat: r2(list.reduce((s, i) => s + i.vat, 0)),\n    totalInclVat: r2(list.reduce((s, i) => s + i.total, 0)),\n  };\n}\n\n// ---------- Invoices ----------\nconst invoices = load('Load Invoices', 'Invoices').map((f) => ({\n  number: f.InvoiceNumber || '',\n  customerId: f.CustomerId || '',\n  docType: f.DocType || '',\n  date: String(f.InvoiceDate || f.Created || f._created || '').slice(0, 10),\n  amount: r2(f.Amount), vat: r2(f.VatAmount), total: r2(f.Total),\n  status: String(f.Status || '(empty)'),\n}));\nconst invoicesByStatus = {};\ninvoices.forEach((i) => inc(invoicesByStatus, i.status.startsWith('Error') ? 'Error' : i.status));\nconst valid = invoices.filter((i) => i.status === 'Issued' || i.status === 'Pending');\nconst groupBy = (list, keyFn) => list.reduce((acc, i) => { const k = keyFn(i); (acc[k] = acc[k] || []).push(i); return acc; }, {});\nconst byMonth = groupBy(valid, (i) => i.date.slice(0, 7));\nconst byCustomer = groupBy(valid, (i) => i.customerId || '(none)');\nconst byDocType = groupBy(valid, (i) => i.docType || '(none)');\n\nconst invoiceSummary = {\n  definition: 'revenue = invoices with Status Issued or Pending (Error excluded). amountBeforeVat + vat = totalInclVat, all in ILS',\n  countAll: invoices.length,\n  byStatus: invoicesByStatus,\n  revenueAllTime: sumOf(valid),\n  revenueThisMonth: Object.assign({ month: thisMonth }, sumOf(byMonth[thisMonth] || [])),\n  revenueLastMonth: Object.assign({ month: lastMonth }, sumOf(byMonth[lastMonth] || [])),\n  revenueThisYear: Object.assign({ year: thisYear }, sumOf(valid.filter((i) => i.date.startsWith(thisYear)))),\n  revenueByMonth: Object.keys(byMonth).sort().map((m) => Object.assign({ month: m }, sumOf(byMonth[m]))),\n  revenueByDocType: Object.keys(byDocType).map((d) => Object.assign({ docType: d }, sumOf(byDocType[d]))),\n  topCustomers: Object.keys(byCustomer).map((c) => Object.assign({ customerId: c }, sumOf(byCustomer[c])))\n    .sort((a, b) => b.totalInclVat - a.totalInclVat).slice(0, 10),\n  errorInvoices: invoices.filter((i) => i.status.startsWith('Error')).map((i) => ({ number: i.number, customerId: i.customerId, status: i.status })),\n  pendingInvoices: invoices.filter((i) => i.status === 'Pending').map((i) => i.number),\n  latestInvoices: invoices.slice().sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number)).slice(0, 30),\n  latestInvoicesNote: invoices.length > 30 ? 'only the 30 latest are listed; use Search Invoices for older ones' : 'all invoices are listed',\n};\n\n// ---------- Leads ----------\nconst leads = load('Load Leads', 'Leads').map((f) => ({\n  name: f.Name || '', company: f.Company || '', email: f.Email || '',\n  status: String(f.Status || '(empty)'),\n  created: String(f.Created || f._created || '').slice(0, 10),\n  contactedAt: f.ContactedAt || '', repliedAt: f.RepliedAt || '',\n  replySummary: String(f.ReplySummary || '').slice(0, 300),\n}));\nconst leadGroup = (s) => s.startsWith('Error') ? 'Error' : s.startsWith('Duplicate') ? 'Duplicate' : s;\nconst leadsByStatus = {};\nleads.forEach((l) => inc(leadsByStatus, leadGroup(l.status)));\nconst contactedEver = leads.filter((l) => l.status === 'Contacted' || l.status.startsWith('Replied')).length;\nconst replied = leads.filter((l) => l.status.startsWith('Replied')).length;\nconst weekAgo = now.minus({ days: 7 }).toFormat('yyyy-MM-dd');\nconst leadSummary = {\n  countAll: leads.length,\n  byStatus: leadsByStatus,\n  funnel: {\n    newWaitingForEmail: leads.filter((l) => l.status === 'New').length,\n    contactedNoReplyYet: leads.filter((l) => l.status === 'Contacted').length,\n    contactedEver: contactedEver,\n    replied: replied,\n    replyRatePercent: contactedEver ? r2((replied / contactedEver) * 100) : 0,\n    interested: leads.filter((l) => l.status === 'Replied - Interested').length,\n    question: leads.filter((l) => l.status === 'Replied - Question').length,\n    notInterested: leads.filter((l) => l.status === 'Replied - Not Interested').length,\n  },\n  newLeadsLast7Days: leads.filter((l) => l.created >= weekAgo).length,\n  hotLeads: leads.filter((l) => l.status === 'Replied - Interested' || l.status === 'Replied - Question'),\n  errorLeads: leads.filter((l) => l.status.startsWith('Error')).map((l) => ({ name: l.name, email: l.email, status: l.status })),\n  latestLeads: leads.slice().sort((a, b) => b.created.localeCompare(a.created)).slice(0, 30)\n    .map((l) => ({ name: l.name, company: l.company, email: l.email, status: l.status, created: l.created })),\n  latestLeadsNote: leads.length > 30 ? 'only the 30 latest are listed; use Search Leads for more' : 'all leads are listed',\n};\n\n// ---------- Products ----------\nconst products = load('Load Products', 'Products').map((f) => ({\n  name: f.Name || '', category: f.Category || '', price: r2(f.Price), inStock: f.InStock === true,\n}));\nconst byCat = groupBy(products, (p) => p.category || '(none)');\nconst productSummary = {\n  countAll: products.length,\n  inStock: products.filter((p) => p.inStock).length,\n  outOfStock: products.filter((p) => !p.inStock).map((p) => p.name),\n  byCategory: Object.keys(byCat).map((c) => ({ category: c, count: byCat[c].length, inStock: byCat[c].filter((p) => p.inStock).length })),\n  products: products.slice(0, 100),\n  note: 'prices in ILS incl. VAT; there is no stock quantity field, only in stock yes/no',\n};\n\n// ---------- Tasks ----------\nconst DONE = ['done', 'closed', 'completed', 'בוצע', 'הושלם', 'סגור'];\nconst tasks = load('Load Tasks', 'Tasks').map((f) => ({\n  title: f.Title || '', status: String(f.Status || 'Open'), dueDate: f.DueDate || '',\n  notes: String(f.Notes || '').slice(0, 200), source: f.Source || '', created: String(f._created || '').slice(0, 10),\n}));\nconst openTasks = tasks.filter((t) => !DONE.includes(t.status.toLowerCase()));\nconst taskSummary = {\n  countAll: tasks.length,\n  open: openTasks.length,\n  done: tasks.length - openTasks.length,\n  overdue: openTasks.filter((t) => t.dueDate && t.dueDate < today),\n  dueToday: openTasks.filter((t) => t.dueDate === today),\n  openTasks: openTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 50),\n};\n\nconst snapshot = {\n  generatedAt: now.toFormat('yyyy-MM-dd HH:mm') + ' (Israel)',\n  today: today,\n  dataWarnings: warnings,\n  invoices: invoiceSummary,\n  leads: leadSummary,\n  products: productSummary,\n  tasks: taskSummary,\n};\n\nreturn [{ json: { snapshotText: JSON.stringify(snapshot), warnings: warnings } }];"
+      },
       "id": "2efada6f-abf8-4e64-ae1b-a767262efe12",
       "name": "Build Business Snapshot",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1580,
-        900
-      ],
-      "parameters": {
-        "jsCode": "const tz = 'Asia/Jerusalem';\nconst now = $now.setZone(tz);\nconst today = now.toFormat('yyyy-MM-dd');\nconst thisMonth = now.toFormat('yyyy-MM');\nconst lastMonth = now.minus({ months: 1 }).toFormat('yyyy-MM');\nconst thisYear = now.toFormat('yyyy');\nconst warnings = [];\nconst r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;\nconst inc = (obj, k) => { obj[k] = (obj[k] || 0) + 1; };\n\nfunction load(nodeName, label) {\n  let items = [];\n  try { items = $(nodeName).all(); } catch (e) { warnings.push(label + ': not loaded'); return []; }\n  if (items.some((i) => i.json && i.json.error)) warnings.push(label + ': failed to load from Airtable, numbers may be incomplete');\n  return items\n    .map((i) => i.json)\n    .filter((j) => j && j.id && !j.error)\n    .map((j) => Object.assign({ _id: j.id, _created: j.createdTime || '' }, j.fields || j));\n}\n\nfunction sumOf(list) {\n  return {\n    count: list.length,\n    amountBeforeVat: r2(list.reduce((s, i) => s + i.amount, 0)),\n    vat: r2(list.reduce((s, i) => s + i.vat, 0)),\n    totalInclVat: r2(list.reduce((s, i) => s + i.total, 0)),\n  };\n}\n\n// ---------- Invoices ----------\nconst invoices = load('Load Invoices', 'Invoices').map((f) => ({\n  number: f.InvoiceNumber || '',\n  customerId: f.CustomerId || '',\n  docType: f.DocType || '',\n  date: String(f.InvoiceDate || f.Created || f._created || '').slice(0, 10),\n  amount: r2(f.Amount), vat: r2(f.VatAmount), total: r2(f.Total),\n  status: String(f.Status || '(empty)'),\n}));\nconst invoicesByStatus = {};\ninvoices.forEach((i) => inc(invoicesByStatus, i.status.startsWith('Error') ? 'Error' : i.status));\nconst valid = invoices.filter((i) => i.status === 'Issued' || i.status === 'Pending');\nconst groupBy = (list, keyFn) => list.reduce((acc, i) => { const k = keyFn(i); (acc[k] = acc[k] || []).push(i); return acc; }, {});\nconst byMonth = groupBy(valid, (i) => i.date.slice(0, 7));\nconst byCustomer = groupBy(valid, (i) => i.customerId || '(none)');\nconst byDocType = groupBy(valid, (i) => i.docType || '(none)');\n\nconst invoiceSummary = {\n  definition: 'revenue = invoices with Status Issued or Pending (Error excluded). amountBeforeVat + vat = totalInclVat, all in ILS',\n  countAll: invoices.length,\n  byStatus: invoicesByStatus,\n  revenueAllTime: sumOf(valid),\n  revenueThisMonth: Object.assign({ month: thisMonth }, sumOf(byMonth[thisMonth] || [])),\n  revenueLastMonth: Object.assign({ month: lastMonth }, sumOf(byMonth[lastMonth] || [])),\n  revenueThisYear: Object.assign({ year: thisYear }, sumOf(valid.filter((i) => i.date.startsWith(thisYear)))),\n  revenueByMonth: Object.keys(byMonth).sort().map((m) => Object.assign({ month: m }, sumOf(byMonth[m]))),\n  revenueByDocType: Object.keys(byDocType).map((d) => Object.assign({ docType: d }, sumOf(byDocType[d]))),\n  topCustomers: Object.keys(byCustomer).map((c) => Object.assign({ customerId: c }, sumOf(byCustomer[c])))\n    .sort((a, b) => b.totalInclVat - a.totalInclVat).slice(0, 10),\n  errorInvoices: invoices.filter((i) => i.status.startsWith('Error')).map((i) => ({ number: i.number, customerId: i.customerId, status: i.status })),\n  pendingInvoices: invoices.filter((i) => i.status === 'Pending').map((i) => i.number),\n  latestInvoices: invoices.slice().sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number)).slice(0, 30),\n  latestInvoicesNote: invoices.length > 30 ? 'only the 30 latest are listed; use Search Invoices for older ones' : 'all invoices are listed',\n};\n\n// ---------- Leads ----------\nconst leads = load('Load Leads', 'Leads').map((f) => ({\n  name: f.Name || '', company: f.Company || '', email: f.Email || '',\n  status: String(f.Status || '(empty)'),\n  created: String(f.Created || f._created || '').slice(0, 10),\n  contactedAt: f.ContactedAt || '', repliedAt: f.RepliedAt || '',\n  replySummary: String(f.ReplySummary || '').slice(0, 300),\n}));\nconst leadGroup = (s) => s.startsWith('Error') ? 'Error' : s.startsWith('Duplicate') ? 'Duplicate' : s;\nconst leadsByStatus = {};\nleads.forEach((l) => inc(leadsByStatus, leadGroup(l.status)));\nconst contactedEver = leads.filter((l) => l.status === 'Contacted' || l.status.startsWith('Replied')).length;\nconst replied = leads.filter((l) => l.status.startsWith('Replied')).length;\nconst weekAgo = now.minus({ days: 7 }).toFormat('yyyy-MM-dd');\nconst leadSummary = {\n  countAll: leads.length,\n  byStatus: leadsByStatus,\n  funnel: {\n    newWaitingForEmail: leads.filter((l) => l.status === 'New').length,\n    contactedNoReplyYet: leads.filter((l) => l.status === 'Contacted').length,\n    contactedEver: contactedEver,\n    replied: replied,\n    replyRatePercent: contactedEver ? r2((replied / contactedEver) * 100) : 0,\n    interested: leads.filter((l) => l.status === 'Replied - Interested').length,\n    question: leads.filter((l) => l.status === 'Replied - Question').length,\n    notInterested: leads.filter((l) => l.status === 'Replied - Not Interested').length,\n  },\n  newLeadsLast7Days: leads.filter((l) => l.created >= weekAgo).length,\n  hotLeads: leads.filter((l) => l.status === 'Replied - Interested' || l.status === 'Replied - Question'),\n  errorLeads: leads.filter((l) => l.status.startsWith('Error')).map((l) => ({ name: l.name, email: l.email, status: l.status })),\n  latestLeads: leads.slice().sort((a, b) => b.created.localeCompare(a.created)).slice(0, 30)\n    .map((l) => ({ name: l.name, company: l.company, email: l.email, status: l.status, created: l.created })),\n  latestLeadsNote: leads.length > 30 ? 'only the 30 latest are listed; use Search Leads for more' : 'all leads are listed',\n};\n\n// ---------- Products ----------\nconst products = load('Load Products', 'Products').map((f) => ({\n  name: f.Name || '', category: f.Category || '', price: r2(f.Price), inStock: f.InStock === true,\n}));\nconst byCat = groupBy(products, (p) => p.category || '(none)');\nconst productSummary = {\n  countAll: products.length,\n  inStock: products.filter((p) => p.inStock).length,\n  outOfStock: products.filter((p) => !p.inStock).map((p) => p.name),\n  byCategory: Object.keys(byCat).map((c) => ({ category: c, count: byCat[c].length, inStock: byCat[c].filter((p) => p.inStock).length })),\n  products: products.slice(0, 100),\n  note: 'prices in ILS incl. VAT; there is no stock quantity field, only in stock yes/no',\n};\n\n// ---------- Tasks ----------\nconst DONE = ['done', 'closed', 'completed', 'בוצע', 'הושלם', 'סגור'];\nconst tasks = load('Load Tasks', 'Tasks').map((f) => ({\n  title: f.Title || '', status: String(f.Status || 'Open'), dueDate: f.DueDate || '',\n  notes: String(f.Notes || '').slice(0, 200), source: f.Source || '', created: String(f._created || '').slice(0, 10),\n}));\nconst openTasks = tasks.filter((t) => !DONE.includes(t.status.toLowerCase()));\nconst taskSummary = {\n  countAll: tasks.length,\n  open: openTasks.length,\n  done: tasks.length - openTasks.length,\n  overdue: openTasks.filter((t) => t.dueDate && t.dueDate < today),\n  dueToday: openTasks.filter((t) => t.dueDate === today),\n  openTasks: openTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 50),\n};\n\nconst snapshot = {\n  generatedAt: now.toFormat('yyyy-MM-dd HH:mm') + ' (Israel)',\n  today: today,\n  dataWarnings: warnings,\n  invoices: invoiceSummary,\n  leads: leadSummary,\n  products: productSummary,\n  tasks: taskSummary,\n};\n\nreturn [{ json: { snapshotText: JSON.stringify(snapshot), warnings: warnings } }];"
-      }
+        1584,
+        912
+      ]
     },
     {
-      "id": "ce8827bf-064d-468c-b95b-7081ee785497",
-      "name": "Manager Agent",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 3.1,
-      "position": [
-        1800,
-        900
-      ],
       "parameters": {
         "promptType": "define",
         "text": "={{ $('Validate Request').first().json.message }}",
@@ -729,19 +717,19 @@
           "maxIterations": 8
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "ce8827bf-064d-468c-b95b-7081ee785497",
+      "name": "Manager Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1808,
+        912
+      ],
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
     },
     {
-      "id": "38b3708e-1940-4b61-93d5-d8e7344be632",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.3,
-      "position": [
-        1600,
-        1160
-      ],
       "parameters": {
         "model": {
           "__rl": true,
@@ -751,6 +739,14 @@
         "builtInTools": {},
         "options": {}
       },
+      "id": "38b3708e-1940-4b61-93d5-d8e7344be632",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1600,
+        1168
+      ],
       "credentials": {
         "openAiApi": {
           "id": "mIcuGv0DSwdKmg34",
@@ -759,40 +755,32 @@
       }
     },
     {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ 'app-' + $('Validate Request').first().json.sessionId }}",
+        "contextWindowLength": 10
+      },
       "id": "b4461d06-e30f-40b9-b5a9-4a59017813c0",
       "name": "Conversation Memory",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.4,
       "position": [
-        1720,
-        1160
-      ],
-      "parameters": {
-        "sessionIdType": "customKey",
-        "sessionKey": "={{ 'app-' + $('Validate Request').first().json.sessionId }}",
-        "contextWindowLength": 10
-      }
+        1728,
+        1168
+      ]
     },
     {
+      "parameters": {},
       "id": "6d84985f-a26c-46ff-8bec-73ff31c1312a",
       "name": "Calculator",
       "type": "@n8n/n8n-nodes-langchain.toolCalculator",
       "typeVersion": 1,
       "position": [
         1840,
-        1160
-      ],
-      "parameters": {}
+        1168
+      ]
     },
     {
-      "id": "6caf1280-1d77-433b-baed-dbe4b706e578",
-      "name": "Search Invoices",
-      "type": "n8n-nodes-base.airtableTool",
-      "typeVersion": 2.2,
-      "position": [
-        1960,
-        1160
-      ],
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Search the Invoices table in Airtable when you need invoice details that are not in the snapshot. Fields: InvoiceNumber (text, INV-0001), CustomerId (text, CUST-0001), Amount (number, before VAT), VatAmount (number), Total (number, incl. VAT), Status (text: Pending / Issued / Error: ...), InvoiceDate (date), DocType (חשבונית מס / קבלה / חשבונית), PdfUrl (link to the document in Google Drive).",
@@ -812,6 +800,14 @@
         "limit": 50,
         "options": {}
       },
+      "id": "6caf1280-1d77-433b-baed-dbe4b706e578",
+      "name": "Search Invoices",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        1968,
+        1168
+      ],
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -820,14 +816,6 @@
       }
     },
     {
-      "id": "7fa01831-3d3f-4b7a-b7e1-62b80cf91994",
-      "name": "Search Leads",
-      "type": "n8n-nodes-base.airtableTool",
-      "typeVersion": 2.2,
-      "position": [
-        2080,
-        1160
-      ],
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Search the Leads table in Airtable for lead details that are not in the snapshot. Fields: Name, Email, Company, Status (New / Contacted / Replied - Interested / Replied - Question / Replied - Not Interested / Replied - Other / Replied - Needs review / Duplicate of X / Error: ...), ContactedAt (date-time), RepliedAt (date-time), ReplySummary (Hebrew AI summary of the lead reply), ThreadId.",
@@ -847,6 +835,14 @@
         "limit": 50,
         "options": {}
       },
+      "id": "7fa01831-3d3f-4b7a-b7e1-62b80cf91994",
+      "name": "Search Leads",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        1168
+      ],
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -855,14 +851,6 @@
       }
     },
     {
-      "id": "e04adcda-201b-4739-9ddb-b6fe6d558dbc",
-      "name": "Search Products",
-      "type": "n8n-nodes-base.airtableTool",
-      "typeVersion": 2.2,
-      "position": [
-        2200,
-        1160
-      ],
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Search the Products table in Airtable, mainly to read a product Description. Fields: Name, Category, Price (ILS incl. VAT), Description (Hebrew), InStock (checkbox).",
@@ -882,6 +870,14 @@
         "limit": 50,
         "options": {}
       },
+      "id": "e04adcda-201b-4739-9ddb-b6fe6d558dbc",
+      "name": "Search Products",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        2208,
+        1168
+      ],
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -890,14 +886,6 @@
       }
     },
     {
-      "id": "33092068-153b-48f9-a3f9-7a7489195e59",
-      "name": "Search Tasks",
-      "type": "n8n-nodes-base.airtableTool",
-      "typeVersion": 2.2,
-      "position": [
-        2320,
-        1160
-      ],
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Search the Tasks table in Airtable (including done tasks). Fields: Title, Status (Open / Done), DueDate (date), Notes, Source.",
@@ -917,6 +905,14 @@
         "limit": 50,
         "options": {}
       },
+      "id": "33092068-153b-48f9-a3f9-7a7489195e59",
+      "name": "Search Tasks",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
+        1168
+      ],
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -925,14 +921,6 @@
       }
     },
     {
-      "id": "1347ddd6-7222-40da-b3f6-b96cb63183de",
-      "name": "Create Task",
-      "type": "n8n-nodes-base.airtableTool",
-      "typeVersion": 2.2,
-      "position": [
-        2440,
-        1160
-      ],
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Create a new task (to-do / reminder) for the manager in the Tasks table. Use ONLY when the manager explicitly asks to add a task or a reminder. Call it once per task.",
@@ -1021,6 +1009,14 @@
           "typecast": true
         }
       },
+      "id": "1347ddd6-7222-40da-b3f6-b96cb63183de",
+      "name": "Create Task",
+      "type": "n8n-nodes-base.airtableTool",
+      "typeVersion": 2.2,
+      "position": [
+        2448,
+        1168
+      ],
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -1029,14 +1025,6 @@
       }
     },
     {
-      "id": "8e177c77-2cb7-40eb-8dcc-5b1ebef01122",
-      "name": "Has Answer?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2100,
-        880
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -1060,34 +1048,34 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "8e177c77-2cb7-40eb-8dcc-5b1ebef01122",
+      "name": "Has Answer?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2112,
+        880
+      ]
     },
     {
-      "id": "955893c9-0ba3-4e7b-b85a-3a8cc051c12d",
-      "name": "Respond Chat",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        2340,
-        860
-      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true, action: 'chat', sessionId: $('Validate Request').first().json.sessionId, reply: $json.output }) }}",
         "options": {
           "responseCode": 200
         }
-      }
+      },
+      "id": "955893c9-0ba3-4e7b-b85a-3a8cc051c12d",
+      "name": "Respond Chat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2352,
+        800
+      ]
     },
     {
-      "id": "7e6e3558-4033-401e-a51c-9894dc62ec7e",
-      "name": "Agent Failed",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2340,
-        1000
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -1118,34 +1106,34 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "7e6e3558-4033-401e-a51c-9894dc62ec7e",
+      "name": "Agent Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2368,
+        960
+      ]
     },
     {
-      "id": "e6530415-68b6-4bb6-9cb1-34bf97eee74a",
-      "name": "Respond Chat Error",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        2580,
-        960
-      ],
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: false, action: 'chat', error: 'מצטערים, העוזר לא הצליח לענות כרגע. נסו שוב בעוד רגע. התקלה דווחה למנהל במייל.' }) }}",
         "options": {
           "responseCode": 502
         }
-      }
+      },
+      "id": "e6530415-68b6-4bb6-9cb1-34bf97eee74a",
+      "name": "Respond Chat Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2576,
+        960
+      ]
     },
     {
-      "id": "4db3cee8-021d-4f3b-8303-678ac3498c53",
-      "name": "Is Invoice Update?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        660,
-        640
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -1168,19 +1156,18 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "4db3cee8-021d-4f3b-8303-678ac3498c53",
+      "name": "Is Invoice Update?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        640
+      ]
     },
     {
-      "id": "d59293e2-57c4-4d36-8bc8-55aac7cd4906",
-      "name": "Get Current Invoice",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        880,
-        760
-      ],
       "parameters": {
-        "method": "GET",
         "url": "=https://api.airtable.com/v0/{{ $json.base }}/{{ $json.tableId }}/{{ $json.id }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
@@ -1188,10 +1175,18 @@
           "timeout": 20000
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "d59293e2-57c4-4d36-8bc8-55aac7cd4906",
+      "name": "Get Current Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        768
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -1200,21 +1195,11 @@
       }
     },
     {
-      "id": "f2a214df-c124-4ce9-bab1-97e89b6612bf",
-      "name": "Get Last Invoice Number",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1100,
-        760
-      ],
       "parameters": {
-        "method": "GET",
         "url": "=https://api.airtable.com/v0/{{ $('Validate Request').first().json.base }}/{{ $('Validate Request').first().json.tableId }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "airtableTokenApi",
         "sendQuery": true,
-        "specifyQuery": "keypair",
         "queryParameters": {
           "parameters": [
             {
@@ -1243,10 +1228,18 @@
           "timeout": 20000
         }
       },
-      "onError": "continueErrorOutput",
+      "id": "f2a214df-c124-4ce9-bab1-97e89b6612bf",
+      "name": "Get Last Invoice Number",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        768
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1500,
+      "onError": "continueErrorOutput",
       "credentials": {
         "airtableTokenApi": {
           "id": "crMFZNZuoGYkU4ol",
@@ -1255,27 +1248,19 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "// Invoice edit from the dashboard. Merges the edit with the current record, validates like WF1,\n// recalculates VAT/Total by date (17% before 2025-01-01, else 18%), assigns a running number if the\n// invoice never got one (e.g. it was in Error), and sets Status=Pending when something changed so WF8\n// reissues the document (new Drive file + PdfUrl). WF1 does not re-run on edits (it triggers on Created).\nconst req = $('Validate Request').first().json;\nconst cur = $('Get Current Invoice').first().json.fields || {};\nconst lastRec = ($('Get Last Invoice Number').first().json.records || [])[0];\nconst f = req.fields || {};\nconst pick = (k) => (k in f ? f[k] : cur[k]);\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst DOC_TYPES = ['חשבונית מס', 'קבלה', 'חשבונית'];\nconst fail = (msg) => [{ json: { valid: false, action: 'invalid', requestedAction: 'update', ok: false, error: msg } }];\n\nconst customerId = String(pick('CustomerId') || '').trim();\nconst amount = Number(pick('Amount'));\nconst docType = String(pick('DocType') || 'חשבונית מס').trim();\nconst date = String(pick('InvoiceDate') || cur.Created || $now.toISO()).slice(0, 10);\n\nif (!customerId) return fail('CustomerId is required');\nif (!(amount > 0)) return fail('Amount must be greater than 0');\nif (!DOC_TYPES.includes(docType)) return fail('DocType must be one of: ' + DOC_TYPES.join(', '));\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return fail('InvoiceDate must be a date (YYYY-MM-DD)');\n\nconst changed = customerId !== String(cur.CustomerId || '').trim()\n  || r2(amount) !== r2(Number(cur.Amount) || 0)\n  || docType !== String(cur.DocType || '').trim()\n  || date !== String(cur.InvoiceDate || '').slice(0, 10)\n  || !String(cur.Status || '').match(/^(Pending|Issued)$/);\n\nconst fields = { CustomerId: customerId, Amount: r2(amount), InvoiceDate: date, DocType: docType };\nif (changed) {\n  const rate = date < '2025-01-01' ? 0.17 : 0.18;\n  let number = String(cur.InvoiceNumber || '').trim();\n  if (!number) {\n    const last = lastRec ? (parseInt(String(lastRec.fields?.InvoiceNumber || '').replace('INV-', ''), 10) || 0) : 0;\n    number = 'INV-' + String(last + 1).padStart(4, '0');\n  }\n  Object.assign(fields, { InvoiceNumber: number, VatAmount: r2(amount * rate), Total: r2(amount * (1 + rate)), Status: 'Pending' });\n}\nreturn [{ json: Object.assign({}, req, { valid: true, reissued: changed, fields }) }];"
+      },
       "id": "b3e22514-2d9f-4967-9fce-3eb0662a8b82",
       "name": "Prepare Invoice Update",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
-        760
-      ],
-      "parameters": {
-        "jsCode": "// Invoice edit from the dashboard. Merges the edit with the current record, validates like WF1,\n// recalculates VAT/Total by date (17% before 2025-01-01, else 18%), assigns a running number if the\n// invoice never got one (e.g. it was in Error), and sets Status=Pending when something changed so WF8\n// reissues the document (new Drive file + PdfUrl). WF1 does not re-run on edits (it triggers on Created).\nconst req = $('Validate Request').first().json;\nconst cur = $('Get Current Invoice').first().json.fields || {};\nconst lastRec = ($('Get Last Invoice Number').first().json.records || [])[0];\nconst f = req.fields || {};\nconst pick = (k) => (k in f ? f[k] : cur[k]);\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst DOC_TYPES = ['חשבונית מס', 'קבלה', 'חשבונית'];\nconst fail = (msg) => [{ json: { valid: false, action: 'invalid', requestedAction: 'update', ok: false, error: msg } }];\n\nconst customerId = String(pick('CustomerId') || '').trim();\nconst amount = Number(pick('Amount'));\nconst docType = String(pick('DocType') || 'חשבונית מס').trim();\nconst date = String(pick('InvoiceDate') || cur.Created || $now.toISO()).slice(0, 10);\n\nif (!customerId) return fail('CustomerId is required');\nif (!(amount > 0)) return fail('Amount must be greater than 0');\nif (!DOC_TYPES.includes(docType)) return fail('DocType must be one of: ' + DOC_TYPES.join(', '));\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return fail('InvoiceDate must be a date (YYYY-MM-DD)');\n\nconst changed = customerId !== String(cur.CustomerId || '').trim()\n  || r2(amount) !== r2(Number(cur.Amount) || 0)\n  || docType !== String(cur.DocType || '').trim()\n  || date !== String(cur.InvoiceDate || '').slice(0, 10)\n  || !String(cur.Status || '').match(/^(Pending|Issued)$/);\n\nconst fields = { CustomerId: customerId, Amount: r2(amount), InvoiceDate: date, DocType: docType };\nif (changed) {\n  const rate = date < '2025-01-01' ? 0.17 : 0.18;\n  let number = String(cur.InvoiceNumber || '').trim();\n  if (!number) {\n    const last = lastRec ? (parseInt(String(lastRec.fields?.InvoiceNumber || '').replace('INV-', ''), 10) || 0) : 0;\n    number = 'INV-' + String(last + 1).padStart(4, '0');\n  }\n  Object.assign(fields, { InvoiceNumber: number, VatAmount: r2(amount * rate), Total: r2(amount * (1 + rate)), Status: 'Pending' });\n}\nreturn [{ json: Object.assign({}, req, { valid: true, reissued: changed, fields }) }];"
-      }
+        1328,
+        768
+      ]
     },
     {
-      "id": "8a7fc7d9-e015-486b-9338-fabdfa80db01",
-      "name": "Invoice Edit Valid?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1540,
-        760
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -1299,7 +1284,31 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "8a7fc7d9-e015-486b-9338-fabdfa80db01",
+      "name": "Invoice Edit Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1552,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF13 - Dashboard API\n`POST /webhook/erp-app` with header `X-API-Key`. The only backend of `dashboard.html` (the browser holds no Airtable token).\n\n**Route Action:** `schema` / `list` / `create` / `update` on Invoices, Leads, Products, Tasks (writable fields only, **no delete**) and `chat` (same manager agent + business snapshot as WF9).\n\n**Invoice edit:** validates like WF1, recalculates VAT (17%/18%), Status = Pending -> WF8 reissues the document.\n\n**Errors:** bad input -> 400. Airtable server/auth errors or AI failure -> 502 + manager email.",
+        "height": 336,
+        "width": 640,
+        "color": 4
+      },
+      "id": "868693f6-b9ab-4eaa-a21e-decb67b3056d",
+      "name": "Sticky Note WF13",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -16
+      ]
     }
   ],
   "connections": {
@@ -1763,7 +1772,8 @@
   "settings": {
     "executionOrder": "v1",
     "availableInMCP": true,
-    "errorWorkflow": "k4V1DVp2z7NisXXS"
+    "errorWorkflow": "k4V1DVp2z7NisXXS",
+    "binaryMode": "separate"
   },
   "meta": {
     "description": "WF13: JSON API for the ERP dashboard (schema / list / create / update on the 4 Airtable tables, no delete; invoice edits recalc VAT and reissue) plus a manager-agent chat. Header API key auth."

@@ -466,7 +466,7 @@
     {
       "parameters": {
         "content": "## WF5 - Customer-service bot (RAG)\nTelegram bot #2 (customers). Every text message goes to an AI agent (gpt-5.4-mini) with per-chat memory and 2 RAG tools on Qdrant: **erp_policy** (WF6) and **erp_products** (WF7).\n\nAnswers only from the retrieved data (no invented prices/stock/policy).\n\n**Non-text** (voice, photo, sticker) -> polite request to write text.\n**Failure** (AI after 2 tries, or Telegram send after 3) -> apology to the customer + email to manager.",
-        "height": 240,
+        "height": 272,
         "width": 640,
         "color": 4
       },

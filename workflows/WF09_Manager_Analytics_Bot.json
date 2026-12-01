@@ -916,7 +916,7 @@
     {
       "parameters": {
         "content": "## WF9 - Manager analytics bot\nTelegram bot #1 (`erp_telegram_manager_bot`). Only the owner chat ID is answered; any other chat is refused and the manager gets an email alert.\n\nEvery message: load Invoices, Leads, Products, Tasks -> **Build Business Snapshot** (exact revenue/VAT per month, top customers, lead funnel, stock, open/overdue tasks) -> AI agent (gpt-5.4-mini + memory) answers from the snapshot.\n\nTools: Search Invoices/Leads/Products/Tasks (Airtable formulas), Calculator, **Create Task** (the only write action).\n\n**Errors:** AI fails -> apology + manager email. Telegram send fails -> manager email. Airtable load fails -> snapshot flags the data as incomplete.",
-        "height": 300,
+        "height": 348,
         "width": 700,
         "color": 4
       },
