@@ -173,6 +173,12 @@ The course requires at least 3 error-handling mechanisms; the project has 9. Hig
 5. **Safe re-indexing:** the RAG source is read before the vector collection is cleared.
 6. **Access control:** the manager bot answers only the owner's chat ID, and the dashboard API requires an API key.
 
+Real alert emails from the E2E test (more in [guide/error-handling.md](guide/error-handling.md#alert-emails-real-examples)):
+
+| Handled error: invalid invoice (WF1) | Crash: Error Trigger (WF1) |
+|---|---|
+| ![WF1 handled error alert](screenshots/alerts/wf1-amount-zero.png) | ![WF1 crash alert](screenshots/alerts/wf1-crash-error-trigger.png) |
+
 Full list and test evidence: [guide/error-handling.md](guide/error-handling.md).
 
 ## Repository layout

@@ -253,7 +253,7 @@ Suggested models: `gpt-5.4-mini` for agents, `text-embedding-3-small` for RAG.
 **▶ Resume here:** the repo is **public** and GitHub Pages is live at https://ran-dotcom.github.io/ERP_bues_mgmt_system/dashboard.html (served from `main` / root; every push to main redeploys it). Remaining:
 1. **User:** test the dashboard (on Pages) with the real key (incl. chat + an invoice edit → reissue) and re-check both bots.
 2. Optional abuse hardening (the user has an OpenAI budget limit, so the worst case is the AI stopping): a per-chat rate limit in WF5, and one stranger alert per chat per day in WF9.
-4. Optional: replace the generated workflow diagrams with real n8n canvas screenshots (same file names in `screenshots/workflows/`).
+3. **User:** send the submission email to the teacher (repo + app link; the API key privately, a dedicated key rotated after grading; mention the customer bot). Then tell Claude, so AGENTS.md records the submission.
 5. After any workflow change: re-run `scripts/export-workflows.mjs` and `scripts/render-screenshots.sh`, then commit.
 
 - [ ] **E2E test data to clean up (or keep as demo):** invoices INV-0003 (`rec7Ictftw9lA1eP2`, CUST-E2E-01, Issued, Drive file in 2026/12) and `recQ6XqNhjivGlrt2` (CUST-E2E-02, Error); leads `E2E Lead` (`recwy1dTvblbqpzDN`, Replied - Interested), `E2E Lead Duplicate` (`recxI6TlmpPBTlS1Q`), `E2E Lead Bad Email` (`recIseafWLaElvNW9`).
@@ -280,7 +280,7 @@ Suggested models: `gpt-5.4-mini` for agents, `text-embedding-3-small` for RAG.
 - [ ] Decide on the test records INV-0001 and INV-0002 in Airtable: keep them as demo data or delete them.
 - [x] ~~Add a `DocType` field~~ (done 2026-11-30). One running number series (INV-####) is shared by all 3 types.
 - [x] ~~Live-test WF1 and the WF1→WF8 end-to-end test~~ (done 2026-12-01, E2E).
-- [ ] **User:** check the inbox at aitests@ranshahar.com for the test alert email (subject "⚠️ שגיאה מטופלת: FINAL_PROJECT_INVOICES_WF1_Validate_VAT …") and confirm the format is OK.
+- [x] ~~Check the alert email format~~: the user took screenshots of real alerts (2026-12-01), now in `screenshots/alerts/`.
 - [ ] Replace the test recipient with the real manager email when known (Email Manager node).
 - [x] ~~Crash path (Error Trigger)~~: tested for real in the E2E run (WF1 exec 611 crashed → notifier exec 613, mode `error`, email sent).
 - [ ] Optional: in the notifier, set callerPolicy to "workflowsFromSameOwner". The update failed because the workflow was open in the editor; the default is already the same owner.
@@ -297,7 +297,7 @@ workflows/     ✅ n8n exports, import format (11 files + README), via scripts/e
 templates/     ✅ invoice_template.html (WF8 "בניית HTML" source copy)
 docs/          ✅ RAG source docs: policy.md (master copy of the Drive file WF6 indexes) + README
 config/        ✅ airtable-schema.json (4 tables) + seed-products.json (18 demo products), via scripts/export-airtable-config.mjs
-screenshots/   ✅ workflows/*.png (diagrams generated from the JSON) + app/ (dashboard connect, sample invoice)
+screenshots/   ✅ workflows/*.png (diagrams generated from the JSON; the user decided to keep them instead of real canvas screenshots) + app/ (dashboard connect, sample invoice) + alerts/ (5 real alert emails, taken by the user)
 guide/         ✅ architecture.md, setup.md, usage.md, api.md, error-handling.md
 scripts/       ✅ export-workflows.mjs, export-airtable-config.mjs, render-workflow-diagrams.mjs, render-invoice-sample.cjs, render-screenshots.sh
 dashboard.html ✅ the web UI (RTL, Hebrew). Talks only to WF13; holds no secrets (API key typed in the browser)
@@ -403,3 +403,4 @@ CLAUDE.md      imports AGENTS.md (+ standing rules)
     - Committed everything and pushed to `origin/main`.
   - **Exposure review before going public** (user's question): a request without the API key → WF13 403; a fake Telegram update without the secret header → WF9 trigger 403 (n8n validates Telegram's secret token, so the webhook IDs in the exports can't be abused). The only paid path a stranger can reach is the public customer bot (WF5, OpenAI tokens per message), and manager-bot spam can flood the alert inbox. The user has an OpenAI budget limit and accepted this.
   - **Repo made public** and **GitHub Pages enabled** (`main` / root, first build `built`). `dashboard.html` → 200; the Pages root redirects to it.
+  - **Submission prep:** reviewed against the course requirements (all met). The user will send the repo + app link to the teacher, with a dedicated API key sent privately and rotated after grading. Decided **not** to add the teacher as an alert recipient (their address would end up in the public workflow exports and they would get every alert). The user decided to keep the generated workflow diagrams. The user added 5 real alert-email screenshots; moved to `screenshots/alerts/` with descriptive names and shown in the README (2) and `guide/error-handling.md` (all 5, new section "Alert emails (real examples)").

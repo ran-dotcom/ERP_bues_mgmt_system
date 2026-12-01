@@ -4,6 +4,7 @@
 |---|---|
 | `workflows/` | One diagram per n8n workflow |
 | `app/` | The dashboard connect screen and a sample generated invoice |
+| `alerts/` | Real alert emails from the error notifier (handled errors + a crash), taken manually from the alert inbox |
 
 The workflow diagrams are **generated from the exported JSON** by [`scripts/render-workflow-diagrams.mjs`](../scripts/render-workflow-diagrams.mjs). They use the node positions, connections, error outputs (red), AI sub-nodes (dashed purple), and sticky notes, so they match the layout of the n8n canvas.
 

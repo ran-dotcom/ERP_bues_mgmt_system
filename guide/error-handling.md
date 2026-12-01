@@ -25,6 +25,30 @@ Both send a Hebrew RTL email to the manager through Gmail, with 3 retries.
 | 8 | WF5 | AI failure → apology to the customer with the service contacts + manager email. Send failure → manager email. Non-text messages get a polite fallback | non-text path live, exec 517 |
 | 9 | WF9 / WF13 | Access control (owner chat ID / API key). An empty AI answer is treated as a failure (`Has Answer?` guard). Airtable load failures become `dataWarnings` in the snapshot instead of a crash. WF13 separates client errors (400, no email) from server errors (502 + email) | stranger path exec 521 → alert 522 |
 
+## Alert emails (real examples)
+
+Screenshots from the alert inbox, taken during testing. Each email has a Hebrew RTL table (workflow, step, error, record, time), a link to open the record or execution, and the technical details.
+
+**Handled error, WF1 (Amount ≤ 0):** E2E exec 611 → alert 612.
+
+![WF1 Amount 0](../screenshots/alerts/wf1-amount-zero.png)
+
+**Handled error, WF1 (missing CustomerId):** pin test.
+
+![WF1 missing CustomerId](../screenshots/alerts/wf1-missing-customerid.png)
+
+**Handled error, WF2 (invalid lead email):** E2E, alert 617.
+
+![WF2 invalid email](../screenshots/alerts/wf2-invalid-email-e2e.png)
+
+**Handled error, WF2 (invalid lead email):** earlier pin test.
+
+![WF2 invalid email, pin test](../screenshots/alerts/wf2-invalid-email.png)
+
+**Crash, WF1 (Error Trigger, unhandled Airtable 422):** exec 611 → notifier exec 613. This crash led to the `typecast` fix listed below.
+
+![WF1 crash](../screenshots/alerts/wf1-crash-error-trigger.png)
+
 ## Validation rules
 
 - **Invoices:** CustomerId must be non-empty, Amount must be > 0, and DocType must be one of the 3 types (empty → חשבונית מס). The date must be YYYY-MM-DD.
