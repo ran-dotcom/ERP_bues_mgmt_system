@@ -96,5 +96,5 @@ The scripts in [`scripts/`](../scripts) regenerate the repo artifacts. They read
 ```bash
 N8N_MCP_TOKEN=... node scripts/export-workflows.mjs          # workflows/*.json
 AIRTABLE_TOKEN=... node scripts/export-airtable-config.mjs   # config/*.json
-bash scripts/render-screenshots.sh                          # screenshots/ (needs Chrome)
+bash scripts/render-screenshots.sh                          # screenshots/app/ (needs Chrome)
 ```

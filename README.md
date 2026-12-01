@@ -97,7 +97,7 @@ See [guide/architecture.md](guide/architecture.md) for the data model, status li
 
 ## Workflows
 
-Workflow numbers follow the course brief. Each diagram below is drawn from the exported JSON with the node layout of the n8n canvas ([how](screenshots/README.md)).
+Workflow numbers follow the course brief. Each image below is a screenshot of the workflow in the n8n editor.
 
 | # | Workflow | Trigger | Export |
 |---|---|---|---|
@@ -192,7 +192,7 @@ workflows/     n8n workflow exports (import-ready JSON), one file per workflow
 templates/     invoice_template.html: the Hebrew RTL invoice template used by WF8
 docs/          documents fed into RAG (policy.md → Qdrant erp_policy)
 config/        Airtable schema + demo product catalog (seed data)
-screenshots/   workflow diagrams and app screenshots used in this README
+screenshots/   n8n workflow screenshots, app screenshots, and alert emails used in this README
 guide/         project documentation (architecture, setup, usage, API, error handling)
 scripts/       maintenance scripts: export workflows / Airtable config, regenerate screenshots
 dashboard.html the web app (static, no secrets), served by GitHub Pages

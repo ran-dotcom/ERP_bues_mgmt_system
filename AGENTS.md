@@ -250,11 +250,11 @@ Suggested models: `gpt-5.4-mini` for agents, `text-embedding-3-small` for RAG.
 
 ## Open items / next steps
 
-**▶ Resume here:** the repo is **public** and GitHub Pages is live at https://ran-dotcom.github.io/ERP_bues_mgmt_system/dashboard.html (served from `main` / root; every push to main redeploys it). Remaining:
+**▶ Resume here:** the project was **submitted to the teacher on 2026-12-01** (repo + app link; API key sent privately). Keep n8n running and avoid breaking changes until grading; rotate the dashboard API key after the grade. The repo is **public** and GitHub Pages is live at https://ran-dotcom.github.io/ERP_bues_mgmt_system/dashboard.html (served from `main` / root; every push to main redeploys it). Remaining:
 1. **User:** test the dashboard (on Pages) with the real key (incl. chat + an invoice edit → reissue) and re-check both bots.
 2. Optional abuse hardening (the user has an OpenAI budget limit, so the worst case is the AI stopping): a per-chat rate limit in WF5, and one stranger alert per chat per day in WF9.
-3. **User:** send the submission email to the teacher (repo + app link; the API key privately, a dedicated key rotated after grading; mention the customer bot). Then tell Claude, so AGENTS.md records the submission.
-5. After any workflow change: re-run `scripts/export-workflows.mjs` and `scripts/render-screenshots.sh`, then commit.
+3. ~~Send the submission email~~ (done 2026-12-01). **After grading:** rotate the `ERP App API Key` credential.
+5. After any workflow change: re-run `scripts/export-workflows.mjs`, retake that workflow's n8n screenshot (same file name in `screenshots/workflows/`), then commit.
 
 - [ ] **E2E test data to clean up (or keep as demo):** invoices INV-0003 (`rec7Ictftw9lA1eP2`, CUST-E2E-01, Issued, Drive file in 2026/12) and `recQ6XqNhjivGlrt2` (CUST-E2E-02, Error); leads `E2E Lead` (`recwy1dTvblbqpzDN`, Replied - Interested), `E2E Lead Duplicate` (`recxI6TlmpPBTlS1Q`), `E2E Lead Bad Email` (`recIseafWLaElvNW9`).
 
@@ -297,9 +297,9 @@ workflows/     ✅ n8n exports, import format (11 files + README), via scripts/e
 templates/     ✅ invoice_template.html (WF8 "בניית HTML" source copy)
 docs/          ✅ RAG source docs: policy.md (master copy of the Drive file WF6 indexes) + README
 config/        ✅ airtable-schema.json (4 tables) + seed-products.json (18 demo products), via scripts/export-airtable-config.mjs
-screenshots/   ✅ workflows/*.png (diagrams generated from the JSON; the user decided to keep them instead of real canvas screenshots) + app/ (dashboard connect, dashboard after login (taken by the user), sample invoice) + alerts/ (5 real alert emails, taken by the user)
+screenshots/   ✅ workflows/*.png (real n8n canvas screenshots taken by the user, same names as the JSON exports) + app/ (dashboard connect, dashboard after login (taken by the user), sample invoice) + alerts/ (5 real alert emails, taken by the user)
 guide/         ✅ architecture.md, setup.md, usage.md, api.md, error-handling.md
-scripts/       ✅ export-workflows.mjs, export-airtable-config.mjs, render-workflow-diagrams.mjs, render-invoice-sample.cjs, render-screenshots.sh
+scripts/       ✅ export-workflows.mjs, export-airtable-config.mjs, render-invoice-sample.cjs, render-screenshots.sh (app screenshots only)
 dashboard.html ✅ the web UI (RTL, Hebrew). Talks only to WF13; holds no secrets (API key typed in the browser)
 index.html     ✅ redirects the GitHub Pages root to dashboard.html; .nojekyll disables Jekyll
 README.md      ✅ overview, architecture (mermaid), per-WF screenshots, tax compliance, error handling, app link
@@ -404,3 +404,5 @@ CLAUDE.md      imports AGENTS.md (+ standing rules)
   - **Exposure review before going public** (user's question): a request without the API key → WF13 403; a fake Telegram update without the secret header → WF9 trigger 403 (n8n validates Telegram's secret token, so the webhook IDs in the exports can't be abused). The only paid path a stranger can reach is the public customer bot (WF5, OpenAI tokens per message), and manager-bot spam can flood the alert inbox. The user has an OpenAI budget limit and accepted this.
   - **Repo made public** and **GitHub Pages enabled** (`main` / root, first build `built`). `dashboard.html` → 200; the Pages root redirects to it.
   - **Submission prep:** reviewed against the course requirements (all met). The user will send the repo + app link to the teacher, with a dedicated API key sent privately and rotated after grading. Decided **not** to add the teacher as an alert recipient (their address would end up in the public workflow exports and they would get every alert). The user decided to keep the generated workflow diagrams. The user added 5 real alert-email screenshots; moved to `screenshots/alerts/` with descriptive names and shown in the README (2) and `guide/error-handling.md` (all 5, new section "Alert emails (real examples)"). Committed and pushed. The user then added a logged-in dashboard screenshot (Leads table, test data only); saved as `screenshots/app/dashboard_after_login.png` and shown in the README under the connect screen.
+  - **Submitted:** the user sent the submission email to the teacher (repo + app link, API key privately).
+  - **Workflow images replaced:** the user took real n8n canvas screenshots of all 11 workflows (reverses the earlier "keep the diagrams" decision). Verified each one (correct workflow, nothing secret visible), moved them into `screenshots/workflows/` under the existing names (README links unchanged), and removed `scripts/render-workflow-diagrams.mjs`; `render-screenshots.sh` now only renders the app screenshots. Updated README, `screenshots/README.md`, `guide/setup.md`.
